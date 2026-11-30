@@ -5,22 +5,25 @@ import Link from 'next/link';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { formatPazUsd } from '@/lib/paz-en-la-mesa/config';
-import type { PazGeneralKpis, PazStudentDetailView } from '@/server/domain/pazAnalytics';
+import type {
+  PazGeneralKpis,
+  PazStatisticsSnapshot,
+  PazStudentDetailView,
+} from '@/server/domain/pazAnalytics';
 import type { PazAccessCodeView } from '@/server/domain/pazAccessCodes';
 import type { PazPaymentIntentView } from '@/server/domain/paz';
-import type { PazTestAccountInfo } from '@/server/domain/pazSeedAccounts';
 import { PazAdminNavigation } from '@/components/paz/PazAdminNavigation';
+import { PazStatisticsPanel } from '@/components/admin/PazStatisticsPanel';
 
 type AdminTab =
   | 'resumen'
+  | 'estadisticas'
   | 'verificacion'
   | 'estudiantes'
   | 'codigos'
   | 'admins'
   | 'auditoria'
-  | 'clases'
-  | 'google_sync'
-  | 'pruebas';
+  | 'clases';
 
 interface PazAdminAccount {
   key: string;
@@ -56,11 +59,11 @@ const STATUS_BADGE: Record<string, { bg: string; color: string; label: string }>
 export function PazWorkshopAdminCenter() {
   const [tab, setTab] = useState<AdminTab>('resumen');
   const [kpis, setKpis] = useState<PazGeneralKpis | null>(null);
+  const [statistics, setStatistics] = useState<PazStatisticsSnapshot | null>(null);
   const [payments, setPayments] = useState<PazPaymentIntentView[]>([]);
   const [codes, setCodes] = useState<PazAccessCodeView[]>([]);
   const [admins, setAdmins] = useState<PazAdminAccount[]>([]);
   const [auditLogs, setAuditLogs] = useState<PazAuditLogRow[]>([]);
-  const [, setTestAccounts] = useState<PazTestAccountInfo[]>([]);
 
   // Ficha individual y edición CRM
   const [selectedIntent, setSelectedIntent] = useState<PazPaymentIntentView | null>(null);
@@ -111,13 +114,16 @@ export function PazWorkshopAdminCenter() {
     setErrorBanner(null);
     try {
       const [kpiRes, payRes, codeRes, adminRes, auditRes] = await Promise.all([
-        apiFetch<{ kpis: PazGeneralKpis }>(`/api/paz/analytics?includeTest=${includeTest ? '1' : '0'}`),
+        apiFetch<{ kpis: PazGeneralKpis; statistics: PazStatisticsSnapshot }>(
+          `/api/paz/analytics?view=statistics&includeTest=${includeTest ? '1' : '0'}`
+        ),
         apiFetch<{ pagos: PazPaymentIntentView[] }>('/api/paz/payments'),
         apiFetch<{ codes: PazAccessCodeView[] }>(`/api/paz/codes?includeTest=${includeTest ? '1' : '0'}`),
         apiFetch<{ admins: PazAdminAccount[] }>('/api/paz/admins').catch(() => ({ admins: [] })),
         apiFetch<{ logs: PazAuditLogRow[] }>('/api/paz/audit').catch(() => ({ logs: [] })),
       ]);
       setKpis(kpiRes.kpis);
+      setStatistics(kpiRes.statistics || null);
       setPayments(payRes.pagos);
       setCodes(codeRes.codes);
       setAdmins(adminRes.admins);
@@ -360,37 +366,11 @@ export function PazWorkshopAdminCenter() {
     }
   };
 
-  const seedAccounts = async () => {
-    setActionBusy('seed');
-    try {
-      const res = await apiFetch<{ accounts: PazTestAccountInfo[] }>('/api/paz/seed-test-accounts', {
-        method: 'POST',
-      });
-      setTestAccounts(res.accounts);
-      setMessage('3 cuentas de prueba verificadas y listas para usar.');
-      await loadData();
-    } catch (err: unknown) {
-      setErrorBanner(errorMessage(err));
-    } finally {
-      setActionBusy(null);
-    }
-  };
-
-  const downloadSheetsReplica = async () => {
-    setActionBusy('replica');
-    try {
-      const res = await apiFetch<{ replica: Record<string, unknown[]> }>('/api/paz/sync?format=workbook');
-      const blob = new Blob([JSON.stringify(res.replica, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `paz-en-la-mesa-replica-sheets-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err: unknown) {
-      setErrorBanner(errorMessage(err));
-    } finally {
-      setActionBusy(null);
+  const openStudentFromStats = (userId: string) => {
+    const matchingIntent = payments.find((p) => p.userId === userId);
+    if (matchingIntent) {
+      setTab('estudiantes');
+      void openParticipantSheet(matchingIntent);
     }
   };
 
@@ -505,6 +485,7 @@ export function PazWorkshopAdminCenter() {
       <div className="paz-crm-tabs" role="tablist" aria-label="Secciones del CRM">
         {[
           { id: 'resumen', label: 'Dashboard', icon: 'chart' },
+          { id: 'estadisticas', label: 'Estadísticas y PDF', icon: 'activity' },
           {
             id: 'verificacion',
             label: `Verificación (${pendingTransfersCount})`,
@@ -515,8 +496,6 @@ export function PazWorkshopAdminCenter() {
           { id: 'admins', label: 'Admins (4)', icon: 'user' },
           { id: 'auditoria', label: 'Auditoría', icon: 'clock' },
           { id: 'clases', label: 'Clases (4)', icon: 'video' },
-          { id: 'google_sync', label: 'Sheets', icon: 'file-text' },
-          { id: 'pruebas', label: 'Pruebas', icon: 'award' },
         ].map((t) => (
           <button
             key={t.id}
@@ -678,6 +657,16 @@ export function PazWorkshopAdminCenter() {
             )}
           </div>
         </div>
+      )}
+
+      {/* PESTAÑA 2: ESTADÍSTICAS Y REPORTE PDF */}
+      {tab === 'estadisticas' && (
+        <PazStatisticsPanel
+          statistics={statistics}
+          includeTest={includeTest}
+          onRefresh={loadData}
+          onSelectStudent={openStudentFromStats}
+        />
       )}
 
       {/* PESTAÑA 1: DASHBOARD */}
@@ -1432,47 +1421,6 @@ export function PazWorkshopAdminCenter() {
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* PESTAÑA 8: SHEETS SYNC */}
-      {tab === 'google_sync' && (
-        <div style={{ background: 'var(--paz-card-bg, #ffffff)', borderRadius: '16px', border: '1px solid var(--paz-card-border, #e4dacb)', padding: '1.5rem' }}>
-          <h3 style={{ margin: '0 0 0.5rem 0' }}>Sincronización documental en 6 pestañas</h3>
-          <p style={{ margin: '0 0 1.25rem 0', fontSize: '0.88rem', color: 'var(--paz-muted, #66615b)' }}>
-            Réplica estructurada para Google Sheets: <code>INSCRITOS</code>, <code>PAGOS</code>, <code>CODIGOS_ACCESO</code>, <code>HISTORIAL_INGRESOS</code>, <code>ACTIVIDAD_TALLER</code> y <code>RESUMEN_GENERAL</code>.
-          </p>
-          <button
-            type="button"
-            onClick={downloadSheetsReplica}
-            className="paz-btn paz-btn--primary"
-            disabled={actionBusy === 'replica'}
-          >
-            <WisdomIcon name="download" size={15} /> Descargar réplica completa en JSON
-          </button>
-        </div>
-      )}
-
-      {/* PESTAÑA 9: ACCESOS DE PRUEBA */}
-      {tab === 'pruebas' && (
-        <div style={{ background: 'var(--paz-card-bg, #ffffff)', borderRadius: '16px', border: '1px solid var(--paz-card-border, #e4dacb)', padding: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h3 style={{ margin: 0 }}>3 Accesos de prueba deterministas</h3>
-              <small style={{ color: 'var(--paz-muted, #66615b)' }}>Para validar experiencia de estudiante en los 3 escenarios sin alterar KPIs reales.</small>
-            </div>
-            <button
-              type="button"
-              onClick={seedAccounts}
-              className="paz-btn paz-btn--primary paz-btn--small"
-              disabled={actionBusy === 'seed'}
-            >
-              Aprovisionar / Verificar Cuentas
-            </button>
-          </div>
-          <Link href="/login" target="_blank" className="paz-btn paz-btn--ghost paz-btn--small">
-            Abrir pantalla de login
-          </Link>
         </div>
       )}
     </div>

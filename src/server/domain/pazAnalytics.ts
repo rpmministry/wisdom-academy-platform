@@ -441,3 +441,368 @@ export function getPazStudentDetail(userId: string): PazStudentDetailView | null
     isTest: Boolean(intent?.is_test || code?.is_test),
   };
 }
+
+export interface PazStudentStatisticsRow {
+  id: string;
+  userId: string | null;
+  reference: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  enrolledAt: string;
+  plan: string;
+  paymentMethod: 'payphone' | 'bank_transfer' | 'admin_grant';
+  paymentMethodLabel: string;
+  paymentStatus: 'approved' | 'pending' | 'rejected' | 'cancelled';
+  amountUsd: number;
+  transferReference: string | null;
+  accessCodeStatus: string | null;
+  totalSessions: number;
+  totalActiveMinutes: number;
+  totalVideoMinutes: number;
+  completedClasses: number;
+  overallProgressPercent: number;
+  firstLoginAt: string | null;
+  lastLoginAt: string | null;
+  isTest: boolean;
+}
+
+export interface PazDailyEnrollmentPoint {
+  date: string;
+  label: string;
+  total: number;
+  approved: number;
+  payphone: number;
+  bankTransfer: number;
+  revenueUsd: number;
+}
+
+export interface PazStatisticsSnapshot {
+  generatedAt: string;
+  includeTest: boolean;
+  kpis: PazGeneralKpis;
+  financialSummary: {
+    confirmedRevenueUsd: number;
+    pendingRevenueUsd: number;
+    averageTicketUsd: number;
+  };
+  methodBreakdown: Array<{
+    method: 'payphone' | 'bank_transfer' | 'admin_grant';
+    label: string;
+    count: number;
+    approvedCount: number;
+    revenueUsd: number;
+    percentage: number;
+  }>;
+  statusBreakdown: Array<{
+    status: 'approved' | 'pending' | 'rejected' | 'cancelled';
+    label: string;
+    count: number;
+    percentage: number;
+  }>;
+  dailyEnrollments: PazDailyEnrollmentPoint[];
+  progressDistribution: Array<{
+    label: string;
+    count: number;
+    percentage: number;
+  }>;
+  students: PazStudentStatisticsRow[];
+}
+
+function formatShortDateEs(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const monthIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+  return `${Number(parts[2])} ${months[monthIdx]}`;
+}
+
+/**
+ * Genera el snapshot completo de estadísticas del taller:
+ * KPIs, desglose financiero, series temporales, métricas por clase y ficha de cada estudiante.
+ */
+export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}): PazStatisticsSnapshot {
+  const includeTest = Boolean(options.includeTest);
+  const kpis = getPazGeneralKpis({ includeTest });
+  const program = getProgramRowBySlug(PAZ_PROGRAM_SLUG);
+  const programId = program?.id || '';
+  const resourceId = program?.resource_id || '';
+  const testFilter = includeTest ? '' : 'AND (is_test = 0 OR is_test IS NULL)';
+
+  const intents = prepare(`
+    SELECT
+      id, reference, user_id, plan, method, amount_cents, status,
+      buyer_name, buyer_email, buyer_phone, transfer_reference,
+      is_test, created_at
+    FROM paz_payment_intents
+    WHERE 1=1 ${testFilter}
+    ORDER BY created_at DESC
+  `).all() as Array<{
+    id: string;
+    reference: string;
+    user_id: string;
+    plan: string;
+    method: 'bank_transfer' | 'payphone';
+    amount_cents: number;
+    status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+    buyer_name: string;
+    buyer_email: string;
+    buyer_phone: string | null;
+    transfer_reference: string | null;
+    is_test: number | null;
+    created_at: string;
+  }>;
+
+  const codesRows = prepare(`
+    SELECT intent_id, user_id, status
+    FROM paz_access_codes
+    WHERE 1=1 ${testFilter}
+    ORDER BY created_at DESC
+  `).all() as Array<{ intent_id: string | null; user_id: string | null; status: string }>;
+
+  const codeByIntent = new Map<string, string>();
+  const codeByUser = new Map<string, string>();
+  for (const c of codesRows) {
+    if (c.intent_id && !codeByIntent.has(c.intent_id)) codeByIntent.set(c.intent_id, c.status);
+    if (c.user_id && !codeByUser.has(c.user_id)) codeByUser.set(c.user_id, c.status);
+  }
+
+  const sessionRows = prepare(`
+    SELECT
+      user_id,
+      COUNT(*) AS total_sessions,
+      MIN(started_at) AS first_login,
+      MAX(last_heartbeat_at) AS last_login,
+      SUM(active_seconds) AS total_active_sec,
+      SUM(video_seconds) AS total_video_sec
+    FROM paz_student_sessions
+    WHERE program_id = ? ${testFilter}
+    GROUP BY user_id
+  `).all(programId) as Array<{
+    user_id: string;
+    total_sessions: number;
+    first_login: string | null;
+    last_login: string | null;
+    total_active_sec: number;
+    total_video_sec: number;
+  }>;
+
+  const sessionByUser = new Map(sessionRows.map((s) => [s.user_id, s]));
+
+  const lessonRows = prepare(`
+    SELECT
+      user_id,
+      COUNT(DISTINCT CASE WHEN completed = 1 THEN class_number END) AS completed_classes,
+      SUM(active_seconds) AS lesson_active_sec,
+      SUM(video_seconds) AS lesson_video_sec,
+      MAX(last_active_at) AS last_lesson_active
+    FROM paz_lesson_activity
+    WHERE program_id = ? ${testFilter}
+    GROUP BY user_id
+  `).all(programId) as Array<{
+    user_id: string;
+    completed_classes: number;
+    lesson_active_sec: number;
+    lesson_video_sec: number;
+    last_lesson_active: string | null;
+  }>;
+
+  const lessonByUser = new Map(lessonRows.map((l) => [l.user_id, l]));
+
+  const seenUserIds = new Set<string>();
+  const students: PazStudentStatisticsRow[] = intents.map((intent) => {
+    seenUserIds.add(intent.user_id);
+    const sess = sessionByUser.get(intent.user_id);
+    const less = lessonByUser.get(intent.user_id);
+    const activeSec = Math.max(Number(sess?.total_active_sec || 0), Number(less?.lesson_active_sec || 0));
+    const videoSec = Math.max(Number(sess?.total_video_sec || 0), Number(less?.lesson_video_sec || 0));
+    const completedClasses = Math.min(4, Math.max(0, Number(less?.completed_classes || 0)));
+
+    return {
+      id: intent.id,
+      userId: intent.user_id,
+      reference: intent.reference,
+      fullName: intent.buyer_name,
+      email: intent.buyer_email,
+      phone: intent.buyer_phone || null,
+      enrolledAt: intent.created_at,
+      plan: intent.plan,
+      paymentMethod: intent.method,
+      paymentMethodLabel: intent.method === 'payphone' ? 'PayPhone' : 'Transferencia Bancaria',
+      paymentStatus: intent.status,
+      amountUsd: Math.round((Number(intent.amount_cents || 0) / 100) * 100) / 100,
+      transferReference: intent.transfer_reference || null,
+      accessCodeStatus: codeByIntent.get(intent.id) || codeByUser.get(intent.user_id) || null,
+      totalSessions: Number(sess?.total_sessions || 0),
+      totalActiveMinutes: Math.round((activeSec / 60) * 10) / 10,
+      totalVideoMinutes: Math.round((videoSec / 60) * 10) / 10,
+      completedClasses,
+      overallProgressPercent: Math.round((completedClasses / 4) * 100),
+      firstLoginAt: sess?.first_login || null,
+      lastLoginAt: sess?.last_login || less?.last_lesson_active || null,
+      isTest: Boolean(intent.is_test),
+    };
+  });
+
+  // Incluir usuarios con entitlement manual que no tengan paz_payment_intent
+  if (resourceId) {
+    const manualUsers = prepare(`
+      SELECT u.id, u.display_name, u.email, e.created_at AS enrolled_at
+      FROM entitlements e
+      JOIN users u ON u.id = e.user_id
+      WHERE e.resource_id = ? AND e.status = 'active' AND e.origin = 'manual_owner'
+      ORDER BY e.created_at DESC
+    `).all(resourceId) as Array<{
+      id: string;
+      display_name: string;
+      email: string;
+      enrolled_at: string;
+    }>;
+
+    for (const mu of manualUsers) {
+      if (seenUserIds.has(mu.id)) continue;
+      const sess = sessionByUser.get(mu.id);
+      const less = lessonByUser.get(mu.id);
+      const activeSec = Math.max(Number(sess?.total_active_sec || 0), Number(less?.lesson_active_sec || 0));
+      const videoSec = Math.max(Number(sess?.total_video_sec || 0), Number(less?.lesson_video_sec || 0));
+      const completedClasses = Math.min(4, Math.max(0, Number(less?.completed_classes || 0)));
+
+      students.push({
+        id: `ent_${mu.id}`,
+        userId: mu.id,
+        reference: 'ADMIN-GRANT',
+        fullName: mu.display_name,
+        email: mu.email,
+        phone: null,
+        enrolledAt: mu.enrolled_at,
+        plan: 'taller_oficial',
+        paymentMethod: 'admin_grant',
+        paymentMethodLabel: 'Acceso Directo',
+        paymentStatus: 'approved',
+        amountUsd: 0,
+        transferReference: null,
+        accessCodeStatus: codeByUser.get(mu.id) || null,
+        totalSessions: Number(sess?.total_sessions || 0),
+        totalActiveMinutes: Math.round((activeSec / 60) * 10) / 10,
+        totalVideoMinutes: Math.round((videoSec / 60) * 10) / 10,
+        completedClasses,
+        overallProgressPercent: Math.round((completedClasses / 4) * 100),
+        firstLoginAt: sess?.first_login || null,
+        lastLoginAt: sess?.last_login || less?.last_lesson_active || null,
+        isTest: false,
+      });
+    }
+  }
+
+  // Resumen financiero
+  let confirmedRevenueUsd = 0;
+  let pendingRevenueUsd = 0;
+  let approvedPaidCount = 0;
+
+  for (const s of students) {
+    if (s.paymentStatus === 'approved') {
+      confirmedRevenueUsd += s.amountUsd;
+      if (s.amountUsd > 0) approvedPaidCount += 1;
+    } else if (s.paymentStatus === 'pending') {
+      pendingRevenueUsd += s.amountUsd;
+    }
+  }
+  confirmedRevenueUsd = Math.round(confirmedRevenueUsd * 100) / 100;
+  pendingRevenueUsd = Math.round(pendingRevenueUsd * 100) / 100;
+  const averageTicketUsd =
+    approvedPaidCount > 0 ? Math.round((confirmedRevenueUsd / approvedPaidCount) * 100) / 100 : 0;
+
+  // Desglose por medio de pago
+  const totalStudentsCount = students.length || 1;
+  const methods: Array<{ method: 'payphone' | 'bank_transfer' | 'admin_grant'; label: string }> = [
+    { method: 'payphone', label: 'PayPhone (Tarjeta / En línea)' },
+    { method: 'bank_transfer', label: 'Transferencia Bancaria' },
+    { method: 'admin_grant', label: 'Acceso Directo / Admin' },
+  ];
+  const methodBreakdown = methods.map((m) => {
+    const matching = students.filter((s) => s.paymentMethod === m.method);
+    const approved = matching.filter((s) => s.paymentStatus === 'approved');
+    const revenueUsd = Math.round(approved.reduce((acc, s) => acc + s.amountUsd, 0) * 100) / 100;
+    return {
+      method: m.method,
+      label: m.label,
+      count: matching.length,
+      approvedCount: approved.length,
+      revenueUsd,
+      percentage: students.length > 0 ? Math.round((matching.length / totalStudentsCount) * 100) : 0,
+    };
+  });
+
+  // Desglose por estado
+  const statuses: Array<{ status: 'approved' | 'pending' | 'rejected' | 'cancelled'; label: string }> = [
+    { status: 'approved', label: 'Confirmados' },
+    { status: 'pending', label: 'Pendientes' },
+    { status: 'rejected', label: 'Rechazados' },
+    { status: 'cancelled', label: 'Cancelados' },
+  ];
+  const statusBreakdown = statuses.map((st) => {
+    const count = students.filter((s) => s.paymentStatus === st.status).length;
+    return {
+      status: st.status,
+      label: st.label,
+      count,
+      percentage: students.length > 0 ? Math.round((count / totalStudentsCount) * 100) : 0,
+    };
+  });
+
+  // Serie diaria de inscripciones
+  const dailyMap = new Map<string, PazDailyEnrollmentPoint>();
+  for (const s of students) {
+    const dateKey = (s.enrolledAt || '').slice(0, 10);
+    if (!dateKey) continue;
+    const existing = dailyMap.get(dateKey) || {
+      date: dateKey,
+      label: formatShortDateEs(dateKey),
+      total: 0,
+      approved: 0,
+      payphone: 0,
+      bankTransfer: 0,
+      revenueUsd: 0,
+    };
+    existing.total += 1;
+    if (s.paymentStatus === 'approved') {
+      existing.approved += 1;
+      existing.revenueUsd = Math.round((existing.revenueUsd + s.amountUsd) * 100) / 100;
+    }
+    if (s.paymentMethod === 'payphone') existing.payphone += 1;
+    if (s.paymentMethod === 'bank_transfer') existing.bankTransfer += 1;
+    dailyMap.set(dateKey, existing);
+  }
+  const dailyEnrollments = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+  // Distribución de progreso académico (solo estudiantes aprobados)
+  const approvedStudents = students.filter((s) => s.paymentStatus === 'approved');
+  const approvedDenominator = approvedStudents.length || 1;
+  const p0 = approvedStudents.filter((s) => s.completedClasses === 0).length;
+  const p12 = approvedStudents.filter((s) => s.completedClasses >= 1 && s.completedClasses <= 2).length;
+  const p3 = approvedStudents.filter((s) => s.completedClasses === 3).length;
+  const p4 = approvedStudents.filter((s) => s.completedClasses >= 4).length;
+
+  const progressDistribution = [
+    { label: 'Sin iniciar (0 clases)', count: p0, percentage: approvedStudents.length > 0 ? Math.round((p0 / approvedDenominator) * 100) : 0 },
+    { label: 'En progreso (1–2 clases)', count: p12, percentage: approvedStudents.length > 0 ? Math.round((p12 / approvedDenominator) * 100) : 0 },
+    { label: 'Avanzado (3 clases)', count: p3, percentage: approvedStudents.length > 0 ? Math.round((p3 / approvedDenominator) * 100) : 0 },
+    { label: 'Completado (4/4)', count: p4, percentage: approvedStudents.length > 0 ? Math.round((p4 / approvedDenominator) * 100) : 0 },
+  ];
+
+  return {
+    generatedAt: nowIso(),
+    includeTest,
+    kpis,
+    financialSummary: {
+      confirmedRevenueUsd,
+      pendingRevenueUsd,
+      averageTicketUsd,
+    },
+    methodBreakdown,
+    statusBreakdown,
+    dailyEnrollments,
+    progressDistribution,
+    students,
+  };
+}
