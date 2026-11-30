@@ -14,6 +14,7 @@ import type { PazAccessCodeView } from '@/server/domain/pazAccessCodes';
 import type { PazPaymentIntentView } from '@/server/domain/paz';
 import { PazAdminNavigation } from '@/components/paz/PazAdminNavigation';
 import { PazStatisticsPanel } from '@/components/admin/PazStatisticsPanel';
+import { generatePazCompletionCertificatePdf } from '@/lib/paz-en-la-mesa/certificatePdfGenerator';
 
 type AdminTab =
   | 'resumen'
@@ -108,6 +109,8 @@ export function PazWorkshopAdminCenter() {
     email: string;
     codePreview: string;
   } | null>(null);
+  const [certStudentId, setCertStudentId] = useState<string>('');
+  const [certCustomName, setCertCustomName] = useState<string>('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -710,6 +713,104 @@ export function PazWorkshopAdminCenter() {
             </div>
           </div>
 
+          {/* Banner administrativo: Generador de Certificado Oficial de Culminación */}
+          <div
+            style={{
+              marginBottom: '1.5rem',
+              padding: '1.25rem 1.4rem',
+              borderRadius: '18px',
+              background:
+                'linear-gradient(135deg, rgba(197, 160, 89, 0.16) 0%, rgba(143, 78, 56, 0.08) 100%)',
+              border: '1px solid rgba(197, 160, 89, 0.5)',
+              display: 'grid',
+              gap: '0.9rem',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div
+                  style={{
+                    width: '42px',
+                    height: '42px',
+                    borderRadius: '12px',
+                    background: '#2b2927',
+                    color: '#c5a059',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <WisdomIcon name="award" size={21} />
+                </div>
+                <div>
+                  <strong style={{ display: 'block', fontSize: '1rem', color: 'var(--paz-ink)' }}>
+                    Emisión de Certificado Oficial de Culminación (15 días de estudio)
+                  </strong>
+                  <small style={{ color: 'var(--paz-muted)', fontSize: '0.8rem' }}>
+                    4 clases magistrales (1 por día) + 7 días del reto diario + 4 días de transmisiones en vivo exclusivas.
+                  </small>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'center' }}>
+              <select
+                value={certStudentId}
+                onChange={(e) => {
+                  setCertStudentId(e.target.value);
+                  if (e.target.value) setCertCustomName('');
+                }}
+                className="paz-crm-input"
+                style={{ flex: '1 1 260px', minHeight: '40px', fontSize: '0.88rem' }}
+                aria-label="Seleccionar estudiante para certificado"
+              >
+                <option value="">Selecciona un participante inscrito...</option>
+                {payments
+                  .filter((p) => p.status === 'approved')
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.buyerName} ({p.buyerEmail})
+                    </option>
+                  ))}
+              </select>
+
+              <input
+                type="text"
+                value={certCustomName}
+                onChange={(e) => {
+                  setCertCustomName(e.target.value);
+                  if (e.target.value) setCertStudentId('');
+                }}
+                placeholder="O escribe el nombre completo..."
+                className="paz-crm-input"
+                style={{ flex: '1 1 220px', minHeight: '40px', fontSize: '0.88rem' }}
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  const selected = payments.find((p) => p.id === certStudentId);
+                  const targetName = selected ? selected.buyerName : certCustomName.trim();
+                  if (!targetName) {
+                    setErrorBanner('Selecciona un participante inscrito o escribe su nombre completo para generar el certificado.');
+                    return;
+                  }
+                  setErrorBanner(null);
+                  generatePazCompletionCertificatePdf({
+                    studentName: targetName,
+                    studentEmail: selected?.buyerEmail || null,
+                    referenceCode: selected?.reference || null,
+                  });
+                  setMessage(`Certificado de culminación generado en PDF para ${targetName}.`);
+                }}
+                className="paz-btn paz-btn--primary paz-btn--small"
+                style={{ minHeight: '40px', padding: '0 1.15rem' }}
+              >
+                <WisdomIcon name="download" size={15} /> Generar Certificado PDF
+              </button>
+            </div>
+          </div>
+
           {/* Desglose por clases */}
           <div style={{ background: 'var(--paz-card-bg, #ffffff)', borderRadius: '18px', border: '1px solid var(--paz-card-border, #e4dacb)', padding: '1.5rem' }}>
             <h3 style={{ fontSize: '1.1rem', margin: '0 0 1rem 0' }}>Participación activa y avance por clase</h3>
@@ -1125,6 +1226,19 @@ export function PazWorkshopAdminCenter() {
                   disabled={actionBusy === `save_${selectedIntent.id}`}
                 >
                   Guardar cambios en ficha
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    generatePazCompletionCertificatePdf({
+                      studentName: editName.trim() || selectedIntent.buyerName,
+                      studentEmail: selectedIntent.buyerEmail,
+                      referenceCode: selectedIntent.reference,
+                    })
+                  }
+                  className="paz-btn paz-btn--olive paz-btn--small"
+                >
+                  <WisdomIcon name="award" size={14} /> Descargar Certificado PDF
                 </button>
                 {selectedIntent.hasReceipt && (
                   <button

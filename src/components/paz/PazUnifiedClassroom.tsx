@@ -9,14 +9,22 @@ import { buildYouTubeEmbedUrl, buildYouTubeWatchUrl, extractYouTubeVideoId } fro
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { PazActivityTracker } from './PazActivityTracker';
 import { apiFetch } from '@/lib/api/client';
+import { generatePazCompletionCertificatePdf } from '@/lib/paz-en-la-mesa/certificatePdfGenerator';
 
 export interface PazUnifiedClassroomProps {
   slug: string;
   detail: ProgramDetail;
   isStaff?: boolean;
+  studentName?: string;
+  studentEmail?: string;
 }
 
-export function PazUnifiedClassroom({ slug, detail }: PazUnifiedClassroomProps) {
+export function PazUnifiedClassroom({
+  slug,
+  detail,
+  studentName,
+  studentEmail,
+}: PazUnifiedClassroomProps) {
   const [selectedClassNum, setSelectedClassNum] = useState<number>(1);
   const [isPlayingVideo, setIsPlayingVideo] = useState<boolean>(false);
   const [completedLessonIds, setCompletedLessonIds] = useState<Set<string>>(() => {
@@ -97,6 +105,9 @@ export function PazUnifiedClassroom({ slug, detail }: PazUnifiedClassroomProps) 
 
   const totalClassBlocks = 4;
   const completedInActiveClass = activeLessons.filter((l) => completedLessonIds.has(l.id)).length;
+  const class4Lessons = classModuleMap.get(4)?.lessons || [];
+  const isClass4Completed =
+    class4Lessons.length > 0 && class4Lessons.every((l) => completedLessonIds.has(l.id));
 
   return (
     <div
@@ -206,6 +217,123 @@ export function PazUnifiedClassroom({ slug, detail }: PazUnifiedClassroomProps) 
           </Link>
         </div>
       </div>
+
+      {/* BANNER DE CERTIFICADO DE CULMINACIÓN (Se activa al finalizar con éxito la Clase 04) */}
+      {isClass4Completed ? (
+        <div
+          role="region"
+          aria-label="Certificado de culminación del taller"
+          style={{
+            marginBottom: '1.75rem',
+            padding: '1.35rem 1.5rem',
+            borderRadius: '18px',
+            background:
+              'linear-gradient(135deg, rgba(23, 96, 58, 0.12) 0%, rgba(197, 160, 89, 0.2) 55%, rgba(143, 78, 56, 0.12) 100%)',
+            border: '1.5px solid rgba(197, 160, 89, 0.65)',
+            boxShadow: '0 10px 28px rgba(43, 41, 39, 0.08)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.9rem', maxWidth: '680px' }}>
+            <div
+              style={{
+                width: '46px',
+                height: '46px',
+                borderRadius: '14px',
+                background: '#2b2927',
+                color: '#c5a059',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <WisdomIcon name="award" size={24} />
+            </div>
+            <div>
+              <span
+                style={{
+                  display: 'inline-block',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.07em',
+                  color: '#17603a',
+                  marginBottom: '0.2rem',
+                }}
+              >
+                Clase 04 Completada · Certificado Activado
+              </span>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: '1.15rem',
+                  fontWeight: 800,
+                  fontFamily: 'var(--paz-serif, serif)',
+                  color: 'var(--lms-ink, #2b2927)',
+                }}
+              >
+                ¡Felicidades{studentName ? `, ${studentName}` : ''}! Has culminado el taller «Paz en la mesa»
+              </h3>
+              <p style={{ margin: '0.3rem 0 0', fontSize: '0.84rem', color: 'var(--lms-muted, #4a4641)', lineHeight: 1.5 }}>
+                Acredita tus <strong>15 días de estudio</strong>: 4 clases magistrales (1 por día), 7 días del reto diario de altar familiar y 4 jornadas de transmisiones en vivo exclusivas.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              generatePazCompletionCertificatePdf({
+                studentName: studentName || 'Participante Oficial',
+                studentEmail: studentEmail || null,
+              })
+            }
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.78rem 1.25rem',
+              borderRadius: '12px',
+              border: 'none',
+              background: 'linear-gradient(135deg, #2b2927 0%, #8f4e38 100%)',
+              color: '#ffffff',
+              fontWeight: 800,
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              boxShadow: '0 8px 20px rgba(43, 41, 39, 0.22)',
+            }}
+          >
+            <WisdomIcon name="download" size={16} /> Descargar Certificado (PDF)
+          </button>
+        </div>
+      ) : (
+        selectedClassNum === 4 && (
+          <div
+            style={{
+              marginBottom: '1.5rem',
+              padding: '0.9rem 1.15rem',
+              borderRadius: '14px',
+              background: 'var(--lms-surface-inner, #faf8f5)',
+              border: '1px dashed rgba(197, 160, 89, 0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+              fontSize: '0.84rem',
+              color: 'var(--lms-muted, #5c5847)',
+            }}
+          >
+            <WisdomIcon name="award" size={18} color="gold" />
+            <span>
+              Al completar los 4 bloques de esta <strong>Clase 04</strong> se activará automáticamente tu{' '}
+              <strong>Certificado Oficial de Culminación (15 días de estudio)</strong>.
+            </span>
+          </div>
+        )
+      )}
 
       {/* Selector de las 4 Clases Magistrales */}
       <div style={{ marginBottom: '1.75rem' }}>

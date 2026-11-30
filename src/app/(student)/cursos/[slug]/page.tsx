@@ -41,6 +41,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
       meetings={meetings}
       canManageMeetings={manageMeetings}
       showPazAdminNav={showPazAdminNav}
+      studentName={user.displayName || user.email}
+      studentEmail={user.email}
     />
   );
 }

@@ -26,6 +26,8 @@ interface CourseProgramWorkspaceProps {
   meetings: WeeklyMeetingView[];
   canManageMeetings: boolean;
   showPazAdminNav?: boolean;
+  studentName?: string;
+  studentEmail?: string;
 }
 
 type TabId = 'aula' | 'ruta' | 'materias' | 'faculty' | 'recursos' | 'evaluaciones' | 'progreso' | 'reto';
@@ -111,6 +113,8 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
   meetings,
   canManageMeetings,
   showPazAdminNav,
+  studentName,
+  studentEmail,
 }) => {
   const { program, modules, reviews, assessments, materials, progress } = detail;
   const isN2n = /n2n/i.test(program.title) || /n2n/i.test(program.institution || '');
@@ -429,6 +433,8 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
                     slug={slug}
                     detail={detail}
                     isStaff={isStaff}
+                    studentName={studentName}
+                    studentEmail={studentEmail}
                   />
                 )}
                 {activeTab === 'recursos' && (
