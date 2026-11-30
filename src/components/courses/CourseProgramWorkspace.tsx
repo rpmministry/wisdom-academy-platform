@@ -359,8 +359,8 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
                 aria-label={`${progress.percent}% del contenido cargado completado`}
               >
                 <div className="wa-lms-ring-inner">
-                  <strong>{isPaz ? '1/4' : `${progress.percent}%`}</strong>
-                  <span>{isPaz ? 'clase lista' : 'contenido'}</span>
+                  <strong>{isPaz ? '4/4' : `${progress.percent}%`}</strong>
+                  <span>{isPaz ? 'clases listas' : 'contenido'}</span>
                 </div>
               </div>
               <div className="wa-lms-hero-stats">
@@ -379,10 +379,10 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
                 )}
               </div>
               <div className="wa-lms-hero-next">
-                <span className="wa-lms-hero-next-label">{isPaz ? 'Clase disponible' : 'Siguiente'}</span>
-                <strong>{isPaz ? '01. El Fundamento de la Paz' : (nextLesson?.title || 'Ruta completada')}</strong>
+                <span className="wa-lms-hero-next-label">{isPaz ? 'Clase actual' : 'Siguiente'}</span>
+                <strong>{activeModule?.title || nextLesson?.title || 'Ruta completada'}</strong>
                 {isPaz ? (
-                  <span>Samuel y Gabby Palacio</span>
+                  <span>{nextLesson?.title || 'Samuel y Gabby Palacio'}</span>
                 ) : nextUnitNumber ? (
                   <span>{nextUnitNoun} {String(nextUnitNumber).padStart(2, '0')}</span>
                 ) : null}
@@ -726,7 +726,6 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
               <PazAsideCard
                 slug={slug}
                 detail={detail}
-                onOpenClassroom={() => setActiveTab('aula')}
               />
             ) : (
               <>
@@ -887,57 +886,9 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
 const PazAsideCard: React.FC<{
   slug: string;
   detail: ProgramDetail;
-  onOpenClassroom: () => void;
-}> = ({ detail, onOpenClassroom }) => {
+}> = ({ detail }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div className="wa-lms-aside-card">
-        <div className="wa-lms-aside-head">
-          <span className="wa-lms-kicker">Clase en curso</span>
-          <LmsIcon name="play" size={16} />
-        </div>
-        <div
-          style={{
-            padding: '0.85rem',
-            borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(179,106,80,0.1), rgba(197,160,89,0.15))',
-            border: '1px solid var(--lms-line, rgba(197,160,89,0.3))',
-            marginBottom: '0.75rem',
-          }}
-        >
-          <span
-            style={{
-              display: 'inline-block',
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              color: 'var(--lms-terracotta, #8f4e38)',
-              marginBottom: '0.2rem',
-            }}
-          >
-            Clases 01 a 04 · Video Listo
-          </span>
-          <strong style={{ display: 'block', fontSize: '0.98rem', color: 'var(--lms-ink, #2b2927)', lineHeight: 1.3 }}>
-            El Fundamento de la Paz
-          </strong>
-          <small style={{ display: 'block', color: 'var(--lms-muted, #6b665f)', marginTop: '0.25rem', fontSize: '0.78rem' }}>
-            Samuel y Gabby Palacio · 1h 15m (4 bloques continuos)
-          </small>
-        </div>
-        <a
-          href="#aula-virtual"
-          onClick={(e) => {
-            e.preventDefault();
-            onOpenClassroom();
-            const el = document.getElementById('aula-virtual');
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="wa-lms-btn wa-lms-btn-primary wa-lms-btn-block"
-        >
-          <LmsIcon name="play" size={15} /> Ver en el aula virtual
-        </a>
-      </div>
-
       <div className="wa-lms-aside-card">
         <div className="wa-lms-aside-head">
           <span className="wa-lms-kicker">Material de estudio</span>
