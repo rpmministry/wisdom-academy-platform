@@ -8,6 +8,23 @@ import { SESSION_COOKIE } from '@/server/config';
  * ocurriendo en el servidor de cada página y en cada API.
  */
 export function middleware(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+  if (pathname === '/%20' || pathname === '/ ') {
+    const dest = new URL('/paz-en-la-mesa/confirmacion', request.url);
+    searchParams.forEach((value, key) => dest.searchParams.set(key, value));
+    return NextResponse.redirect(dest);
+  }
+  if (pathname === '/') {
+    const clientTx =
+      searchParams.get('clientTransactionId') || searchParams.get('clientTxId') || '';
+    if (clientTx.startsWith('PAZ-') && searchParams.has('id')) {
+      const dest = new URL('/paz-en-la-mesa/confirmacion', request.url);
+      searchParams.forEach((value, key) => dest.searchParams.set(key, value));
+      return NextResponse.redirect(dest);
+    }
+    return NextResponse.next();
+  }
+
   if (request.cookies.get(SESSION_COOKIE)?.value) {
     return NextResponse.next();
   }
@@ -18,6 +35,8 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/',
+    '/%20',
     '/dashboard/:path*',
     '/cursos/:path*',
     '/aula/:path*',
