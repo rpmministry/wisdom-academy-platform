@@ -182,3 +182,43 @@ export async function sendEmailVerificationEmail(input: {
     text: `Verifica tu correo: ${input.url}`,
   });
 }
+
+export async function sendPazWelcomeEmail(input: {
+  to: string;
+  name: string;
+  reference: string;
+  amountUsd: string;
+  directEntryUrl: string;
+  temporaryPassword?: string | null;
+  loginUrl: string;
+}): Promise<MailResult> {
+  const credentialRows = input.temporaryPassword
+    ? `<p style="margin:6px 0"><strong>Usuario / Correo:</strong> ${escapeHtml(input.to)}</p>
+       <p style="margin:6px 0"><strong>Contraseña temporal:</strong> <code style="background:#eef1f6;padding:2px 6px;border-radius:4px;font-size:14px">${escapeHtml(input.temporaryPassword)}</code></p>`
+    : `<p style="margin:6px 0"><strong>Usuario / Correo:</strong> ${escapeHtml(input.to)}</p>
+       <p style="margin:6px 0"><strong>Contraseña:</strong> Tu contraseña habitual de Wisdom Academy</p>`;
+
+  const html = layout(
+    '¡Tu inscripción está confirmada!',
+    `Hola ${input.name || 'estudiante'}, tu pago (${input.amountUsd}) fue aprobado. Ya tienes acceso completo al taller «Paz en la mesa, orden en el bolsillo y fuego en el corazón».`,
+    `<div style="background:#faf8f5;border:1px solid #e4dacb;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.6;color:#2b2927">
+       <p style="margin:0 0 8px"><strong>Código de inscripción:</strong> ${escapeHtml(input.reference)}</p>
+       ${credentialRows}
+     </div>
+     <p style="font-size:13px;color:#5c5847;line-height:1.55;margin-top:14px">
+       Haz clic en el botón de abajo para entrar directamente al taller en un solo paso (sin volver a iniciar sesión), o guarda tus credenciales para ingresar desde cualquier dispositivo en ${escapeHtml(input.loginUrl)}.
+     </p>`,
+    { label: 'Entrar directamente al taller', url: input.directEntryUrl }
+  );
+
+  const textPassword = input.temporaryPassword
+    ? `Contraseña temporal: ${input.temporaryPassword}`
+    : 'Contraseña: tu contraseña habitual de Wisdom Academy';
+
+  return sendEmail({
+    to: input.to,
+    subject: 'Acceso confirmado · Taller Paz en la mesa | Wisdom Academy',
+    html,
+    text: `Hola ${input.name || 'estudiante'}. Tu pago (${input.amountUsd}) fue confirmado. Código: ${input.reference}. Usuario: ${input.to}. ${textPassword}. Entra directamente aquí: ${input.directEntryUrl}`,
+  });
+}

@@ -19,6 +19,10 @@ interface ConfirmResult {
   message?: string;
   alreadyConfirmed?: boolean;
   redirectUrl?: string;
+  directEntryUrl?: string;
+  directEntryToken?: string | null;
+  temporaryPassword?: string | null;
+  emailSent?: boolean;
 }
 
 function PazConfirmacionContent() {
@@ -26,6 +30,10 @@ function PazConfirmacionContent() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [data, setData] = useState<ConfirmResult | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [copiedPass, setCopiedPass] = useState(false);
+  const [customPass, setCustomPass] = useState('');
+  const [passStatus, setPassStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [passMsg, setPassMsg] = useState('');
   const executedRef = useRef(false);
 
   const payphoneId = searchParams.get('id') || searchParams.get('transactionId') || '';
@@ -254,10 +262,159 @@ function PazConfirmacionContent() {
             </div>
           </div>
 
+          {/* CREDENCIALES DE ACCESO INMEDIATO */}
+          <div
+            style={{
+              background: '#f4f8f5',
+              border: '1px solid rgba(45, 106, 79, 0.25)',
+              borderRadius: '16px',
+              padding: '1.25rem',
+              textAlign: 'left',
+              marginBottom: '1.5rem',
+              fontSize: '0.9rem',
+            }}
+          >
+            <strong style={{ display: 'block', color: '#1b4332', marginBottom: '0.5rem', fontSize: '0.98rem' }}>
+              Tu acceso a Wisdom Academy ya está activo
+            </strong>
+            <div style={{ display: 'grid', gap: '0.45rem', color: '#2b2927' }}>
+              <div>
+                <span style={{ color: '#5c5847' }}>Usuario (correo): </span>
+                <strong>{data?.buyerEmail || 'Tu correo de inscripción'}</strong>
+              </div>
+              {data?.temporaryPassword ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <span style={{ color: '#5c5847' }}>Contraseña temporal: </span>
+                  <code
+                    style={{
+                      background: '#ffffff',
+                      border: '1px solid #d4ddd7',
+                      padding: '0.2rem 0.55rem',
+                      borderRadius: '6px',
+                      fontWeight: 700,
+                      color: '#8f4e38',
+                      fontSize: '0.95rem',
+                    }}
+                  >
+                    {data.temporaryPassword}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (data.temporaryPassword) {
+                        navigator.clipboard.writeText(data.temporaryPassword);
+                        setCopiedPass(true);
+                        setTimeout(() => setCopiedPass(false), 2500);
+                      }
+                    }}
+                    style={{
+                      background: '#ffffff',
+                      border: '1px solid #c9d4cc',
+                      borderRadius: '6px',
+                      padding: '0.2rem 0.6rem',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      color: '#1b4332',
+                    }}
+                  >
+                    {copiedPass ? '¡Copiada!' : 'Copiar'}
+                  </button>
+                </div>
+              ) : (
+                <div style={{ color: '#5c5847', fontSize: '0.86rem' }}>
+                  Puedes entrar con 1 clic usando el botón de abajo o con tu contraseña habitual.
+                </div>
+              )}
+              <div style={{ fontSize: '0.82rem', color: '#2d6a4f', marginTop: '0.25rem' }}>
+                {data?.emailSent
+                  ? `Te enviamos un correo a ${data.buyerEmail} con tus credenciales y tu enlace de acceso directo.`
+                  : 'Guarda estos datos o personaliza tu contraseña aquí mismo para ingresar desde cualquier dispositivo.'}
+              </div>
+            </div>
+
+            {passStatus === 'saved' ? (
+              <div style={{ marginTop: '0.85rem', fontSize: '0.85rem', fontWeight: 600, color: '#1b4332' }}>
+                ✓ Tu nueva contraseña quedó guardada.
+              </div>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!customPass || customPass.length < 12) {
+                    setPassStatus('error');
+                    setPassMsg('La contraseña debe tener al menos 12 caracteres (mayúsculas, minúsculas y números).');
+                    return;
+                  }
+                  setPassStatus('saving');
+                  setPassMsg('');
+                  try {
+                    await apiFetch('/api/paz/set-password', {
+                      method: 'POST',
+                      body: {
+                        password: customPass,
+                        directEntryToken: data?.directEntryToken || undefined,
+                      },
+                    });
+                    setPassStatus('saved');
+                    setCustomPass('');
+                  } catch (err) {
+                    setPassStatus('error');
+                    setPassMsg(errorMessage(err));
+                  }
+                }}
+                style={{
+                  marginTop: '0.9rem',
+                  paddingTop: '0.85rem',
+                  borderTop: '1px solid rgba(45, 106, 79, 0.15)',
+                  display: 'flex',
+                  gap: '0.5rem',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                }}
+              >
+                <input
+                  type="password"
+                  placeholder="Personalizar contraseña (mín. 12 caracteres, ej. Paz2026Hogar)"
+                  value={customPass}
+                  onChange={(e) => setCustomPass(e.target.value)}
+                  style={{
+                    flex: '1 1 220px',
+                    padding: '0.5rem 0.75rem',
+                    borderRadius: '8px',
+                    border: '1px solid #c9d4cc',
+                    fontSize: '0.85rem',
+                    background: '#ffffff',
+                    color: '#2b2927',
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={passStatus === 'saving'}
+                  style={{
+                    padding: '0.5rem 0.9rem',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: '#1b4332',
+                    color: '#ffffff',
+                    fontWeight: 600,
+                    fontSize: '0.84rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {passStatus === 'saving' ? 'Guardando…' : 'Guardar contraseña'}
+                </button>
+                {passStatus === 'error' && passMsg && (
+                  <span style={{ width: '100%', fontSize: '0.8rem', color: '#b42318' }}>{passMsg}</span>
+                )}
+              </form>
+            )}
+          </div>
+
           {/* ACCIONES PRINCIPALES */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', marginBottom: '2rem' }}>
-            <Link
-              href="/cursos/paz-en-la-mesa"
+            <a
+              href={data?.directEntryUrl || '/cursos/paz-en-la-mesa'}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -273,8 +430,8 @@ function PazConfirmacionContent() {
                 boxShadow: '0 8px 24px rgba(179, 106, 80, 0.35)',
               }}
             >
-              <WisdomIcon name="play" size={18} /> Entrar al Taller y Ver mis Clases
-            </Link>
+              <WisdomIcon name="play" size={18} /> Entrar al Taller Ahora (Sin iniciar sesión)
+            </a>
 
             <a
               href={whatsappCommunityUrl}

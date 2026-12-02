@@ -12,6 +12,12 @@ import {
   findPazPaymentIntentByReference,
 } from '@/server/domain/paz';
 import { createSession, setSessionCookie } from '@/server/auth/sessions';
+import {
+  ensurePazUserCredentials,
+  signPazDirectEntryToken,
+} from '@/server/auth/pazDirectEntry';
+import { sendPazWelcomeEmail } from '@/server/email/mailer';
+import { appUrl } from '@/server/config';
 import { sha256 } from '@/server/security/random';
 import { prepare } from '@/server/db';
 import { nowIso } from '@/server/db/sqlite';
@@ -61,6 +67,17 @@ export async function POST(request: NextRequest) {
         intent.user_id
       ) as { id: string; email: string; display_name: string } | undefined;
 
+      let directEntryToken: string | null = null;
+      let directEntryUrl = `/cursos/${PAZ_PROGRAM_SLUG}`;
+      let temporaryPassword: string | null = null;
+
+      if (user) {
+        const creds = await ensurePazUserCredentials(user.id);
+        temporaryPassword = creds.temporaryPassword;
+        directEntryToken = signPazDirectEntryToken(user.id);
+        directEntryUrl = `/api/paz/direct-entry?token=${encodeURIComponent(directEntryToken)}`;
+      }
+
       const response = jsonOk({
         success: true,
         alreadyConfirmed: true,
@@ -69,7 +86,11 @@ export async function POST(request: NextRequest) {
         buyerEmail: intent.buyer_email,
         buyerName: intent.buyer_name,
         payphoneId,
-        redirectUrl: '/cursos/paz-en-la-mesa',
+        redirectUrl: `/cursos/${PAZ_PROGRAM_SLUG}`,
+        directEntryUrl,
+        directEntryToken,
+        temporaryPassword,
+        emailSent: false,
       });
 
       if (user) {
@@ -180,7 +201,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Aprobación automática, activación del taller y creación de sesión de estudiante
+    // 4. Aprobación automática, activación del taller, credenciales y correo de bienvenida
     const reviewNote = `Aprobado automáticamente por PayPhone V2 (TxID: ${payphoneId}, Estado: ${payphoneStatus})`;
     const approval = autoApprovePazPayment({
       intentId: intent.id,
@@ -188,6 +209,27 @@ export async function POST(request: NextRequest) {
       processorTransactionId: payphoneId,
       reviewNote,
     });
+
+    const { temporaryPassword } = await ensurePazUserCredentials(approval.user.id);
+    const directEntryToken = signPazDirectEntryToken(approval.user.id);
+    const directEntryUrl = `/api/paz/direct-entry?token=${encodeURIComponent(directEntryToken)}`;
+    const baseUrl = appUrl(request);
+
+    let emailSent = false;
+    try {
+      const mailResult = await sendPazWelcomeEmail({
+        to: approval.user.email,
+        name: approval.intent.buyerName || approval.user.displayName,
+        reference: approval.intent.reference,
+        amountUsd: `USD ${(approval.intent.amountCents / 100).toFixed(2)}`,
+        directEntryUrl: `${baseUrl}${directEntryUrl}`,
+        temporaryPassword,
+        loginUrl: `${baseUrl}/login`,
+      });
+      emailSent = mailResult.sent;
+    } catch {
+      emailSent = false;
+    }
 
     const response = jsonOk({
       success: true,
@@ -198,6 +240,10 @@ export async function POST(request: NextRequest) {
       payphoneId,
       status: 'Approved',
       redirectUrl: `/cursos/${PAZ_PROGRAM_SLUG}`,
+      directEntryUrl,
+      directEntryToken,
+      temporaryPassword,
+      emailSent,
     });
 
     // Iniciar sesión automáticamente del estudiante para acceso inmediato a clases
