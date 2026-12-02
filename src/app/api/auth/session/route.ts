@@ -47,18 +47,27 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    return NextResponse.json(
-      {
-        ok: true,
-        usuario: serializedUser,
-        csrfToken: session.csrfToken,
-        roles: session.user.roles,
-        permisos: [...session.user.permissions],
-        googleClientId: googleClientId(),
-        paypalConfigured: paypalConfig().configured,
-      },
-      { headers: { 'Cache-Control': 'no-store' } }
+    const payload = {
+      ok: true,
+      usuario: serializedUser,
+      csrfToken: session.csrfToken,
+      roles: session.user.roles,
+      permisos: [...session.user.permissions],
+      googleClientId: googleClientId(),
+      paypalConfigured: paypalConfig().configured,
+    };
+
+    const jsonBody = JSON.stringify(payload, (_key, value) =>
+      typeof value === 'bigint' ? Number(value) : value
     );
+
+    return new NextResponse(jsonBody, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
+    });
   } catch (error) {
     return handleRouteError(error);
   }
