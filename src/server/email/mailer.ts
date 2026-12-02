@@ -202,33 +202,148 @@ export async function sendPazWelcomeEmail(input: {
   temporaryPassword?: string | null;
   loginUrl: string;
 }): Promise<MailResult> {
-  const credentialRows = input.temporaryPassword
-    ? `<p style="margin:6px 0"><strong>Usuario / Correo:</strong> ${escapeHtml(input.to)}</p>
-       <p style="margin:6px 0"><strong>Contraseña temporal:</strong> <code style="background:#eef1f6;padding:2px 6px;border-radius:4px;font-size:14px">${escapeHtml(input.temporaryPassword)}</code></p>`
-    : `<p style="margin:6px 0"><strong>Usuario / Correo:</strong> ${escapeHtml(input.to)}</p>
-       <p style="margin:6px 0"><strong>Contraseña:</strong> Tu contraseña habitual de Wisdom Academy</p>`;
+  const safeName = escapeHtml(input.name || 'estudiante');
+  const safeEmail = escapeHtml(input.to);
+  const safeRef = escapeHtml(input.reference);
+  const safeAmount = escapeHtml(input.amountUsd);
+  const safeDirectUrl = escapeHtml(input.directEntryUrl);
+  const safeLoginUrl = escapeHtml(input.loginUrl);
 
-  const html = layout(
-    '¡Tu inscripción está confirmada!',
-    `Hola ${input.name || 'estudiante'}, tu pago (${input.amountUsd}) fue aprobado. Ya tienes acceso completo al taller «Paz en la mesa, orden en el bolsillo y fuego en el corazón».`,
-    `<div style="background:#faf8f5;border:1px solid #e4dacb;border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.6;color:#2b2927">
-       <p style="margin:0 0 8px"><strong>Código de inscripción:</strong> ${escapeHtml(input.reference)}</p>
-       ${credentialRows}
-     </div>
-     <p style="font-size:13px;color:#5c5847;line-height:1.55;margin-top:14px">
-       Haz clic en el botón de abajo para entrar directamente al taller en un solo paso (sin volver a iniciar sesión), o guarda tus credenciales para ingresar desde cualquier dispositivo en ${escapeHtml(input.loginUrl)}.
-     </p>`,
-    { label: 'Entrar directamente al taller', url: input.directEntryUrl }
-  );
+  const passwordBlock = input.temporaryPassword
+    ? `<span style="display:inline-block;background:#ffffff;border:1px solid #d9cebe;border-radius:8px;padding:6px 12px;font-family:Consolas,Monaco,monospace;font-size:15px;font-weight:700;color:#8f4e38;letter-spacing:0.04em">${escapeHtml(input.temporaryPassword)}</span>`
+    : `<span style="color:#2b2927;font-size:14px;line-height:1.5">La contraseña que creaste en la página de confirmación del taller <em>(o tu contraseña habitual de Wisdom Academy si ya tenías cuenta)</em>.</span>`;
+
+  const html = `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Acceso confirmado · Paz en la mesa</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f2ede4;color:#2b2927;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0">
+      Tu inscripción al taller Paz en la mesa está confirmada. Entra directamente con 1 clic.
+    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2ede4;padding:32px 16px">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e4dacb;box-shadow:0 12px 32px rgba(43,41,39,0.08)">
+            <!-- Cabecera editorial -->
+            <tr>
+              <td style="background:linear-gradient(135deg,#2b2927 0%,#3d3832 100%);padding:28px 32px;border-bottom:3px solid #c5a059">
+                <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#e7c888">
+                  Wisdom Academy · La Mesa Real
+                </p>
+                <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.25;font-weight:700;color:#faf8f5">
+                  Paz en la mesa, orden en el bolsillo y fuego en el corazón
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Cuerpo principal -->
+            <tr>
+              <td style="padding:32px">
+                <div style="display:inline-block;background:#eef5f0;border:1px solid #c7dfd0;color:#1b4332;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:6px 12px;border-radius:999px;margin-bottom:16px">
+                  ✓ Inscripción Confirmada
+                </div>
+
+                <h2 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#2b2927;font-weight:700">
+                  ¡Bienvenido, ${safeName}!
+                </h2>
+                <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#55514b">
+                  Tu pago (<strong>${safeAmount}</strong>) ha sido aprobado. Tu hogar ya tiene acceso completo al aula virtual del taller con Samuel y Gabby Palacio.
+                </p>
+
+                <!-- Tarjeta de credenciales -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#faf8f5;border:1px solid #e4dacb;border-radius:14px;margin-bottom:26px">
+                  <tr>
+                    <td style="padding:20px 22px">
+                      <p style="margin:0 0 12px;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#8f4e38">
+                        Tus datos de acceso
+                      </p>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:1.6">
+                        <tr>
+                          <td style="padding:5px 0;color:#66615b;width:155px;vertical-align:top">Código de inscripción:</td>
+                          <td style="padding:5px 0;color:#2b2927;font-weight:700;font-family:Consolas,Monaco,monospace">${safeRef}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:5px 0;color:#66615b;vertical-align:top">Usuario (correo):</td>
+                          <td style="padding:5px 0;color:#2b2927;font-weight:700">${safeEmail}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:8px 0 0;color:#66615b;vertical-align:top">Contraseña:</td>
+                          <td style="padding:8px 0 0">${passwordBlock}</td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Botón CTA principal -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:26px">
+                  <tr>
+                    <td align="center">
+                      <a href="${safeDirectUrl}" style="display:inline-block;background:linear-gradient(135deg,#b36a50 0%,#8f4e38 100%);color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:15px 30px;border-radius:12px;box-shadow:0 6px 18px rgba(143,78,56,0.28)">
+                        Entrar directamente al taller →
+                      </a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td align="center" style="padding-top:10px">
+                      <span style="font-size:12px;color:#7a7256">Acceso automático en 1 clic sin volver a escribir tu contraseña</span>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Qué incluye -->
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4dacb;padding-top:20px;margin-bottom:18px">
+                  <tr>
+                    <td>
+                      <p style="margin:0 0 10px;font-size:13px;font-weight:700;color:#2b2927">
+                        Lo que ya tienes disponible en tu aula:
+                      </p>
+                      <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:#55514b">
+                        <li>Las 4 clases magistrales completas</li>
+                        <li>Cuaderno de Trabajo PDF de 24 páginas</li>
+                        <li>Reto de 7 días de Altar Familiar con checklist interactivo</li>
+                        <li><strong>Sesión exclusiva en vivo:</strong> martes 22 de diciembre · 20:00 (Ecuador)</li>
+                      </ul>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="margin:18px 0 0;font-size:12.5px;line-height:1.6;color:#7a7256">
+                  También puedes ingresar cuando quieras desde <a href="${safeLoginUrl}" style="color:#8f4e38;text-decoration:underline">${safeLoginUrl}</a> con tu correo y contraseña.<br />
+                  Si el botón principal no abre, copia este enlace directo en tu navegador:<br />
+                  <span style="word-break:break-all;color:#66615b">${safeDirectUrl}</span>
+                </p>
+              </td>
+            </tr>
+
+            <!-- Pie de página -->
+            <tr>
+              <td style="background-color:#faf8f5;padding:18px 32px;border-top:1px solid #e4dacb;text-align:center">
+                <p style="margin:0;font-size:12px;line-height:1.6;color:#7a7256">
+                  <strong>Wisdom Academy</strong> · Samuel y Gabby Palacio · Fundación Casa Main<br />
+                  ¿Necesitas ayuda? Responde directamente a este correo o escríbenos por WhatsApp al +593 99 875 5759.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
 
   const textPassword = input.temporaryPassword
     ? `Contraseña temporal: ${input.temporaryPassword}`
-    : 'Contraseña: tu contraseña habitual de Wisdom Academy';
+    : 'Contraseña: la contraseña que creaste en la página de confirmación del taller (o tu contraseña habitual si ya tenías cuenta)';
 
   return sendEmail({
     to: input.to,
     subject: 'Acceso confirmado · Taller Paz en la mesa | Wisdom Academy',
     html,
-    text: `Hola ${input.name || 'estudiante'}. Tu pago (${input.amountUsd}) fue confirmado. Código: ${input.reference}. Usuario: ${input.to}. ${textPassword}. Entra directamente aquí: ${input.directEntryUrl}`,
+    text: `Hola ${input.name || 'estudiante'}. Tu pago (${input.amountUsd}) fue confirmado.\nCódigo: ${input.reference}\nUsuario: ${input.to}\n${textPassword}\nEntra directamente aquí: ${input.directEntryUrl}`,
   });
 }
