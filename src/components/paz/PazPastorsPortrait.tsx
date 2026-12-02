@@ -48,7 +48,6 @@ export function PazPastorsPortrait({
           alt="Samuel y Gabby Palacio, anfitriones del taller Paz en la mesa, orden en el bolsillo y fuego en el corazón"
           fill
           priority={priority}
-          unoptimized
           sizes="(max-width: 820px) 92vw, 480px"
           style={{ objectFit: 'contain', objectPosition: 'center center' }}
         />

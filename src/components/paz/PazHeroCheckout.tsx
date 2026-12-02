@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { PAZ_PRICING, type PazPhase } from '@/lib/paz-en-la-mesa/content';
 import { formatPazUsd, pazPublicConfig } from '@/lib/paz-en-la-mesa/config';
-import { PayPhoneBox } from '@/components/paz/PayPhoneBox';
+import { PayPhoneBox, preloadPayPhoneAssets } from '@/components/paz/PayPhoneBox';
 
 export interface PazHeroCheckoutProps {
   phase: PazPhase;
@@ -49,6 +49,10 @@ export function PazHeroCheckout({
   const [status, setStatus] = useState<'idle' | 'sending' | 'ready' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
   const [intentData, setIntentData] = useState<PayphoneIntentResponse | null>(null);
+
+  useEffect(() => {
+    preloadPayPhoneAssets();
+  }, []);
 
   const amountCents = useMemo(() => {
     if (plan === 'scholarship') return PAZ_PRICING.scholarshipCents;

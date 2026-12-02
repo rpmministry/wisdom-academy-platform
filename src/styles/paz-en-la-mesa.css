@@ -4042,3 +4042,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Optimización de respuesta táctil y prevención de zoom automático en móviles */
+.paz-world .paz-btn,
+.paz-world .paz-class-tab,
+.paz-banner-cta,
+.paz-world button,
+.paz-world a {
+  touch-action: manipulation;
+}
+
+.paz-world {
+  overflow-x: clip;
+}
+
+@media (max-width: 768px) {
+  .paz-world input,
+  .paz-world select,
+  .paz-world textarea {
+    font-size: 16px !important;
+  }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
@@ -15,7 +15,7 @@ import {
   formatPazUsd,
   pazPublicConfig,
 } from '@/lib/paz-en-la-mesa/config';
-import { PayPhoneBox } from '@/components/paz/PayPhoneBox';
+import { PayPhoneBox, preloadPayPhoneAssets } from '@/components/paz/PayPhoneBox';
 
 export interface PazBankInfo {
   beneficiary: string;
@@ -97,6 +97,10 @@ export function PazUnifiedEnrollment({
   const [errorMsg, setErrorMsg] = useState('');
   const [response, setResponse] = useState<PaymentIntentResponse | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
+
+  useEffect(() => {
+    preloadPayPhoneAssets();
+  }, []);
 
   const amountCents = useMemo(() => {
     if (plan === 'scholarship') return PAZ_PRICING.scholarshipCents;

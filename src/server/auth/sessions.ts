@@ -73,7 +73,9 @@ export function createSession(
     meta.ipHash,
     meta.uaHash
   );
-  pruneStaleSessions(now);
+  if (Math.random() < 0.05) {
+    pruneStaleSessions(now);
+  }
 
   return { token, csrfToken, expiresAt };
 }

@@ -70,6 +70,44 @@ function formatPhoneForPayphone(rawPhone?: string): string | undefined {
   return `+${digits}`;
 }
 
+export function preloadPayPhoneAssets(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  const preconnectHosts = [
+    'https://cdn.payphonetodoesposible.com',
+    'https://pay.payphonetodoesposible.com',
+  ];
+  for (const href of preconnectHosts) {
+    const id = `payphone-preconnect-${href.replace(/[^a-z0-9]/gi, '')}`;
+    if (!document.getElementById(id)) {
+      const link = document.createElement('link');
+      link.id = id;
+      link.rel = 'preconnect';
+      link.href = href;
+      link.crossOrigin = 'anonymous';
+      document.head.appendChild(link);
+    }
+  }
+
+  const cssId = 'payphone-box-css';
+  if (!document.getElementById(cssId)) {
+    const link = document.createElement('link');
+    link.id = cssId;
+    link.rel = 'stylesheet';
+    link.href = 'https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.css';
+    document.head.appendChild(link);
+  }
+
+  const scriptId = 'payphone-box-js';
+  if (!document.getElementById(scriptId)) {
+    const script = document.createElement('script');
+    script.id = scriptId;
+    script.type = 'module';
+    script.src = 'https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.js';
+    document.body.appendChild(script);
+  }
+}
+
 export function PayPhoneBox({
   token,
   storeId,
@@ -100,21 +138,12 @@ export function PayPhoneBox({
     ''
   ).trim();
 
-  // 1. Cargar CSS y JS del SDK de PayPhone de forma asíncrona
+  // 1. Cargar CSS y JS del SDK de PayPhone de forma asíncrona (o aprovechar precarga)
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Inyectar CSS si no está presente
-    const cssId = 'payphone-box-css';
-    if (!document.getElementById(cssId)) {
-      const link = document.createElement('link');
-      link.id = cssId;
-      link.rel = 'stylesheet';
-      link.href = 'https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.css';
-      document.head.appendChild(link);
-    }
+    preloadPayPhoneAssets();
 
-    // Inyectar JS si no está presente
     const scriptId = 'payphone-box-js';
     const checkPayphoneReady = () => {
       if (typeof window !== 'undefined') {
@@ -129,33 +158,24 @@ export function PayPhoneBox({
       return false;
     };
 
-    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (existingScript) {
-      if (!checkPayphoneReady()) {
-        const interval = setInterval(() => {
-          if (checkPayphoneReady()) clearInterval(interval);
-        }, 80);
-        setTimeout(() => clearInterval(interval), 5000);
-      }
-      return;
-    }
+    if (checkPayphoneReady()) return;
 
-    const script = document.createElement('script');
-    script.id = scriptId;
-    script.type = 'module';
-    script.src = 'https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.js';
-    script.onload = () => {
-      if (!checkPayphoneReady()) {
-        const interval = setInterval(() => {
-          if (checkPayphoneReady()) clearInterval(interval);
-        }, 80);
-        setTimeout(() => clearInterval(interval), 5000);
-      }
-    };
-    script.onerror = () => {
+    const existingScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+    const interval = setInterval(() => {
+      if (checkPayphoneReady()) clearInterval(interval);
+    }, 80);
+    const timeout = setTimeout(() => clearInterval(interval), 8000);
+
+    const onError = () => {
       setScriptError('No se pudo conectar con los servidores de PayPhone CDN.');
     };
-    document.body.appendChild(script);
+    existingScript?.addEventListener('error', onError);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+      existingScript?.removeEventListener('error', onError);
+    };
   }, []);
 
   // 2. Renderizar la Cajita de Pagos cuando el SDK y el Token estén disponibles
