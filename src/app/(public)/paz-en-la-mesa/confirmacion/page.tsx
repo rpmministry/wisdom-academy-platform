@@ -34,9 +34,22 @@ function PazConfirmacionContent() {
     searchParams.get('clientTxId') ||
     searchParams.get('reference') ||
     '';
+  const isCancelled =
+    searchParams.get('cancelled') === '1' ||
+    searchParams.get('canceled') === '1' ||
+    searchParams.get('status')?.toLowerCase() === 'canceled' ||
+    searchParams.get('status')?.toLowerCase() === 'cancelled';
 
   useEffect(() => {
     if (executedRef.current) return;
+
+    if (isCancelled && !payphoneId) {
+      setStatus('error');
+      setErrorText(
+        'El pago fue cancelado o rechazado desde la aplicación PayPhone. No se realizó ningún cobro; puedes intentarlo nuevamente o pagar por transferencia.'
+      );
+      return;
+    }
 
     if (!payphoneId && !clientTransactionId) {
       setStatus('error');
@@ -60,7 +73,7 @@ function PazConfirmacionContent() {
         setStatus('error');
         setErrorText(errorMessage(err) || 'No se pudo verificar el pago con PayPhone.');
       });
-  }, [payphoneId, clientTransactionId]);
+  }, [payphoneId, clientTransactionId, isCancelled]);
 
   const whatsappCommunityUrl =
     pazPublicConfig.whatsappUrl ||

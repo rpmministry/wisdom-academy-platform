@@ -20,6 +20,7 @@ declare global {
       reference?: string;
       storeId?: string;
       responseUrl: string;
+      cancellationUrl?: string;
     }) => {
       render: (containerId: string) => void;
     };
@@ -39,6 +40,7 @@ declare global {
         reference?: string;
         storeId?: string;
         responseUrl: string;
+        cancellationUrl?: string;
       }) => {
         render: (containerId: string) => void;
       };
@@ -167,6 +169,7 @@ export function PayPhoneBox({
 
     try {
       const responseUrl = `${window.location.origin}/paz-en-la-mesa/confirmacion`;
+      const cancellationUrl = `${window.location.origin}/paz-en-la-mesa/confirmacion?cancelled=1&clientTransactionId=${encodeURIComponent(clientTransactionId)}`;
 
       // Limpiar contenedor por si existía contenido previo
       const container = document.getElementById(containerId);
@@ -188,6 +191,7 @@ export function PayPhoneBox({
         phoneNumber?: string;
         reference: string;
         responseUrl: string;
+        cancellationUrl: string;
         storeId?: string;
       } = {
         token: activeToken,
@@ -203,6 +207,7 @@ export function PayPhoneBox({
         phoneNumber: formattedPhone,
         reference: referenceText,
         responseUrl,
+        cancellationUrl,
       };
 
       if (activeStoreId && activeStoreId.trim()) {
