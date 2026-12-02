@@ -120,8 +120,11 @@ function entitlementToMatricula(
         : entitlement.effectiveStatus === 'expired' || entitlement.effectiveStatus === 'revoked'
         ? 'FINALIZADA'
         : 'ACTIVA',
-    fechaInicio: entitlement.startsAt.slice(0, 10),
-    fechaFin: entitlement.endsAt ? entitlement.endsAt.slice(0, 10) : 'Sin vencimiento',
+    fechaInicio: typeof entitlement.startsAt === 'string' ? entitlement.startsAt.slice(0, 10) : '',
+    fechaFin:
+      typeof entitlement.endsAt === 'string' && entitlement.endsAt
+        ? entitlement.endsAt.slice(0, 10)
+        : 'Sin vencimiento',
     porcentajeAvance: 0,
     notaTrimestre1: grade.trimester1,
     notaTrimestre2: grade.trimester2,
@@ -157,14 +160,37 @@ function gradesFor(userId: string, resourceId: string): {
 }
 
 export function serializeCurrentUser(user: AuthUser): UsuarioCuenta {
-  const row = prepare('SELECT * FROM users WHERE id = ?').get(user.id) as UserDbRow | undefined;
-  const profile = loadProfile(user.id);
-  const entitlements = listUserEntitlements(user.id).filter(
-    (entitlement) => entitlement.effectiveStatus === 'active'
-  );
-  const matriculas = entitlements.map((entitlement) =>
-    entitlementToMatricula(entitlement, gradesFor(user.id, entitlement.resourceId))
-  );
+  let row: UserDbRow | undefined;
+  try {
+    row = prepare('SELECT * FROM users WHERE id = ?').get(user.id) as UserDbRow | undefined;
+  } catch (err) {
+    console.error('[serializeCurrentUser] users query failed:', err);
+  }
+
+  let profile: StudentProfileRow | null = null;
+  try {
+    profile = loadProfile(user.id);
+  } catch (err) {
+    console.error('[serializeCurrentUser] loadProfile failed:', err);
+  }
+
+  let matriculas: MatriculaCurso[] = [];
+  try {
+    const entitlements = listUserEntitlements(user.id).filter(
+      (entitlement) => entitlement.effectiveStatus === 'active'
+    );
+    matriculas = entitlements.map((entitlement) => {
+      let grade: { trimester1?: number; trimester2?: number; trimester3?: number; average?: number } = {};
+      try {
+        grade = gradesFor(user.id, entitlement.resourceId);
+      } catch (err) {
+        console.error('[serializeCurrentUser] gradesFor failed:', err);
+      }
+      return entitlementToMatricula(entitlement, grade);
+    });
+  } catch (err) {
+    console.error('[serializeCurrentUser] listUserEntitlements failed:', err);
+  }
 
   return {
     id: user.id,
