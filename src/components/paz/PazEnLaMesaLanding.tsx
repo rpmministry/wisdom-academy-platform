@@ -424,7 +424,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
           </div>
           <div className="paz-pricing">
             <article className="paz-price-card paz-price-card--featured">
-              <span className="paz-price-flag">Del 3 al 8 de diciembre</span>
+              <span className="paz-price-flag">{PAZ_PRICING.presaleWindow}</span>
               <h3>{PAZ_PRICING.presaleLabel}</h3>
               <div className="paz-price-amount">
                 <strong>{formatPazUsd(PAZ_PRICING.presaleCents)}</strong>
@@ -559,7 +559,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               <WisdomIcon name="users" size={16} /> Chatear al WhatsApp (+593 99 875 5759)
             </a>
             <div className="paz-alert paz-alert--info" style={{ marginTop: '1rem' }}>
-              <strong>Fechas clave:</strong> Preventa desde el 3 de diciembre (20:00), estreno y liberación de clases el 8 de diciembre, precio oficial del 9 al 20 de diciembre y sesión en vivo para alumnos el 22 de diciembre.
+              <strong>Fechas clave:</strong> Preventa activa desde el 2 de diciembre, estreno y liberación de clases el 8 de diciembre, precio oficial del 9 al 20 de diciembre y sesión en vivo para alumnos el 22 de diciembre.
             </div>
           </div>
           <PazLeadForm id="paz-lead-form" source="landing" title="Quiero recibir el temario" />

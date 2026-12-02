@@ -49,7 +49,7 @@ export const PAZ_BRAND = {
 export const PAZ_DATES = {
   timezone: 'America/Guayaquil',
   timezoneLabel: 'Hora de Ecuador (UTC-5)',
-  presaleStart: '2026-12-03T20:00:00-05:00',
+  presaleStart: '2026-12-02T00:00:00-05:00',
   presaleEnds: '2026-12-08T23:59:59-05:00',
   launch: '2026-12-08T12:00:00-05:00',
   premiereLive: '2026-12-08T20:00:00-05:00',
@@ -75,7 +75,7 @@ export const PAZ_PRICING = {
   presaleLabel: 'Preventa Madrugador',
   officialLabel: 'Precio Oficial',
   scholarshipLabel: 'Beca un Hogar',
-  presaleWindow: 'Del 3 al 8 de diciembre',
+  presaleWindow: 'Del 2 al 8 de diciembre',
   officialWindow: 'Del 9 al 20 de diciembre',
   scholarshipDescription:
     'Aporta USD 27 para que un matrimonio vulnerable de la Fundación Casa Main reciba el taller completo.',

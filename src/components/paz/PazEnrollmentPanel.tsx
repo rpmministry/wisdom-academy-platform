@@ -83,15 +83,11 @@ export function PazEnrollmentPanel({
     return PAZ_PRICING.presaleCents;
   }, [plan]);
 
-  const presaleOpen = phase === 'presale';
-  const officialOpen = phase === 'official';
   const closed = phase === 'closed';
+  const presaleOpen = phase === 'presale' || phase === 'anticipation';
+  const officialOpen = !closed;
   const canPurchase =
-    plan === 'scholarship'
-      ? !closed
-      : plan === 'presale'
-        ? phase === 'presale'
-        : phase === 'official';
+    !closed && (plan === 'presale' ? presaleOpen : true);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -249,13 +245,7 @@ export function PazEnrollmentPanel({
               />
               Elegir preventa
             </label>
-            {!presaleOpen && (
-              <small>
-                {phase === 'anticipation'
-                  ? 'Abre el jueves 3 de diciembre a las 20:00.'
-                  : 'La preventa ya cerró.'}
-              </small>
-            )}
+            {!presaleOpen && <small>La preventa ya cerró.</small>}
           </div>
 
           <div className="paz-price-card" style={{ cursor: 'pointer' }}>
@@ -300,13 +290,9 @@ export function PazEnrollmentPanel({
         </div>
       </fieldset>
 
-      {phase === 'anticipation' && plan !== 'scholarship' && (
+      {closed && (
         <div className="paz-alert paz-alert--info">
-          La preventa abre el jueves 3 de diciembre a las 20:00. Mientras tanto, puedes
-          <Link href="/paz-en-la-mesa#comunidad" style={{ marginLeft: '0.25rem', fontWeight: 700 }}>
-            dejar tus datos aquí
-          </Link>
-          .
+          Las inscripciones para esta edición ya cerraron.
         </div>
       )}
 

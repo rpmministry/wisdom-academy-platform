@@ -260,34 +260,14 @@ export function assertPazPlanAllowed(plan: PazPlan, now: Date = new Date()): voi
     return;
   }
   const phase = pazPhaseAt(now);
-  if (plan === 'scholarship') {
-    if (phase === 'closed') {
-      throw new ApiError(409, 'PAZ_CLOSED', 'El período de inscripción y becas ya cerró.');
-    }
-    return;
-  }
-  if (phase === 'anticipation') {
-    throw new ApiError(
-      409,
-      'PAZ_PRESALE_NOT_OPEN',
-      'La preventa abre el jueves 3 de diciembre a las 20:00. Déjanos tus datos y te avisamos.'
-    );
-  }
   if (phase === 'closed') {
     throw new ApiError(409, 'PAZ_CLOSED', 'Las inscripciones del taller ya cerraron.');
   }
-  if (plan === 'presale' && phase !== 'presale') {
+  if (plan === 'presale' && phase === 'official') {
     throw new ApiError(
       409,
       'PAZ_PRESALE_ENDED',
       'La preventa terminó. El precio oficial es de USD 37 por hogar.'
-    );
-  }
-  if (plan === 'official' && phase !== 'official') {
-    throw new ApiError(
-      409,
-      'PAZ_OFFICIAL_NOT_STARTED',
-      'El precio oficial inicia el 9 de diciembre. Aún puedes aprovechar la preventa.'
     );
   }
 }
