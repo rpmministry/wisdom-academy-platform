@@ -7,6 +7,14 @@ import { googleClientId, paypalConfig } from '@/server/config';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function isPaypalConfigured(): boolean {
+  try {
+    return paypalConfig().configured;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const session = loadSessionFromRequest(request);
@@ -19,7 +27,7 @@ export async function GET(request: NextRequest) {
           roles: [],
           permisos: [],
           googleClientId: googleClientId(),
-          paypalConfigured: paypalConfig().configured,
+          paypalConfigured: isPaypalConfigured(),
         },
         { headers: { 'Cache-Control': 'no-store' } }
       );
@@ -54,7 +62,7 @@ export async function GET(request: NextRequest) {
       roles: session.user.roles,
       permisos: [...session.user.permissions],
       googleClientId: googleClientId(),
-      paypalConfigured: paypalConfig().configured,
+      paypalConfigured: isPaypalConfigured(),
     };
 
     const jsonBody = JSON.stringify(payload, (_key, value) =>

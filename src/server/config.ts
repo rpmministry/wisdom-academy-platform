@@ -57,12 +57,10 @@ export function googleClientId(): string | null {
 export function paypalConfig() {
   const mode = (process.env.PAYPAL_MODE || 'sandbox').toLowerCase() === 'live' ? 'live' : 'sandbox';
   const overrideBaseUrl = process.env.PAYPAL_API_BASE_URL?.trim().replace(/\/$/, '') || '';
-  if (overrideBaseUrl && process.env.NODE_ENV === 'production') {
-    // Evita que un error de configuración envíe credenciales a un host ajeno.
-    throw new Error('PAYPAL_API_BASE_URL no está permitido en producción.');
-  }
+  const effectiveOverride =
+    overrideBaseUrl && process.env.NODE_ENV === 'production' ? '' : overrideBaseUrl;
   const baseUrl =
-    overrideBaseUrl ||
+    effectiveOverride ||
     (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
   const clientId = process.env.PAYPAL_CLIENT_ID?.trim() || '';
   const clientSecret = process.env.PAYPAL_CLIENT_SECRET?.trim() || '';
