@@ -375,7 +375,18 @@ export function createPazPaymentIntent(
 
   const existing = findPendingIntent(targetUserId, plan, input.method);
   if (existing) {
-    return { intent: toPaymentView(existing), created: false };
+    if (input.method === 'payphone') {
+      // PayPhone rechaza reutilizar un clientTransactionId que ya fue enviado o cancelado.
+      prepare(`
+        UPDATE paz_payment_intents
+        SET status = 'cancelled',
+            review_note = 'Reemplazado por nuevo intento de pago en PayPhone',
+            updated_at = ?
+        WHERE id = ? AND status = 'pending'
+      `).run(nowIso(), existing.id);
+    } else {
+      return { intent: toPaymentView(existing), created: false };
+    }
   }
 
   const amountCents = pazAmountForPlan(plan);
