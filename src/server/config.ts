@@ -38,9 +38,11 @@ export function emailConfig(): {
   replyTo: string | null;
   configured: boolean;
 } {
-  const apiKey = process.env.RESEND_API_KEY?.trim() || '';
-  const from = process.env.EMAIL_FROM?.trim() || '';
-  const replyTo = process.env.EMAIL_REPLY_TO?.trim() || null;
+  const stripQuotes = (value: string | undefined): string =>
+    (value || '').trim().replace(/^["'](.*)["']$/, '$1').trim();
+  const apiKey = stripQuotes(process.env.RESEND_API_KEY);
+  const from = stripQuotes(process.env.EMAIL_FROM);
+  const replyTo = stripQuotes(process.env.EMAIL_REPLY_TO) || null;
   return { apiKey, from, replyTo, configured: Boolean(apiKey && from) };
 }
 
