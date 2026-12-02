@@ -22,12 +22,13 @@ function escapeHtml(value: string): string {
 
 function layout(title: string, intro: string, body: string, cta?: { label: string; url: string }) {
   const base = appUrl().replace(/\/$/, '');
+  const logoUrl = `${base}/brand/png/wisdom-logo-horizontal-on-dark.png`;
   return `<!doctype html>
 <html lang="es">
   <body style="margin:0;background:#f5f6f8;color:#182238;font-family:Arial,Helvetica,sans-serif">
     <div style="max-width:620px;margin:0 auto;padding:28px 18px">
       <div style="background:#0b1b33;color:#ffffff;padding:18px 22px;border-radius:14px 14px 0 0">
-        <strong style="font-size:18px;letter-spacing:0.02em">Wisdom Academy</strong>
+        <img src="${escapeHtml(logoUrl)}" alt="Wisdom Academy" height="34" style="display:block;height:34px;width:auto;border:0" />
       </div>
       <div style="background:#ffffff;padding:24px 22px;border:1px solid #e2e6ee;border-top:0;border-radius:0 0 14px 14px">
         <h1 style="font-size:22px;margin:0 0 10px;color:#0b1b33">${escapeHtml(title)}</h1>
@@ -208,6 +209,14 @@ export async function sendPazWelcomeEmail(input: {
   const safeAmount = escapeHtml(input.amountUsd);
   const safeDirectUrl = escapeHtml(input.directEntryUrl);
   const safeLoginUrl = escapeHtml(input.loginUrl);
+  let origin = 'https://wisdomacademy.alsiztech.com';
+  try {
+    origin = new URL(input.loginUrl).origin;
+  } catch {
+    origin = appUrl().replace(/\/$/, '') || 'https://wisdomacademy.alsiztech.com';
+  }
+  const headerLogoUrl = escapeHtml(`${origin}/brand/png/wisdom-logo-horizontal-on-dark.png`);
+  const faviconUrl = escapeHtml(`${origin}/icon-192.png`);
 
   const passwordBlock = input.temporaryPassword
     ? `<span style="display:inline-block;background:#ffffff;border:1px solid #d9cebe;border-radius:8px;padding:6px 12px;font-family:Consolas,Monaco,monospace;font-size:15px;font-weight:700;color:#8f4e38;letter-spacing:0.04em">${escapeHtml(input.temporaryPassword)}</span>`
@@ -230,11 +239,12 @@ export async function sendPazWelcomeEmail(input: {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e4dacb;box-shadow:0 12px 32px rgba(43,41,39,0.08)">
             <!-- Cabecera editorial -->
             <tr>
-              <td style="background:linear-gradient(135deg,#2b2927 0%,#3d3832 100%);padding:28px 32px;border-bottom:3px solid #c5a059">
+              <td style="background:linear-gradient(135deg,#2b2927 0%,#3d3832 100%);padding:26px 32px;border-bottom:3px solid #c5a059">
+                <img src="${headerLogoUrl}" alt="Wisdom Academy" height="38" style="display:block;height:38px;width:auto;border:0;margin:0 0 16px" />
                 <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#e7c888">
-                  Wisdom Academy · La Mesa Real
+                  La Mesa Real · Taller Oficial
                 </p>
-                <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:1.25;font-weight:700;color:#faf8f5">
+                <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:23px;line-height:1.25;font-weight:700;color:#faf8f5">
                   Paz en la mesa, orden en el bolsillo y fuego en el corazón
                 </h1>
               </td>
@@ -322,7 +332,8 @@ export async function sendPazWelcomeEmail(input: {
 
             <!-- Pie de página -->
             <tr>
-              <td style="background-color:#faf8f5;padding:18px 32px;border-top:1px solid #e4dacb;text-align:center">
+              <td style="background-color:#faf8f5;padding:20px 32px;border-top:1px solid #e4dacb;text-align:center">
+                <img src="${faviconUrl}" alt="Wisdom Academy" width="26" height="26" style="display:inline-block;width:26px;height:26px;border-radius:6px;border:0;margin:0 0 8px" />
                 <p style="margin:0;font-size:12px;line-height:1.6;color:#7a7256">
                   <strong>Wisdom Academy</strong> · Samuel y Gabby Palacio · Fundación Casa Main<br />
                   ¿Necesitas ayuda? Responde directamente a este correo o escríbenos por WhatsApp al +593 99 875 5759.
