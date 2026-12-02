@@ -7,11 +7,12 @@ import {
   readJsonBody,
 } from '@/server/http/api';
 import { checkRateLimit } from '@/server/http/rateLimit';
-import { loadSessionFromRequest } from '@/server/auth/sessions';
+import { createSession, loadSessionFromRequest, setSessionCookie } from '@/server/auth/sessions';
 import { verifyPazDirectEntryToken } from '@/server/auth/pazDirectEntry';
 import { hashPassword, validatePasswordStrength } from '@/server/auth/passwords';
 import { prepare } from '@/server/db';
 import { nowIso } from '@/server/db/sqlite';
+import { sha256 } from '@/server/security/random';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,7 +64,16 @@ export async function POST(request: NextRequest) {
       'UPDATE users SET password_hash = ?, email_verified = 1, updated_at = ? WHERE id = ?'
     ).run(passwordHash, nowIso(), userId);
 
-    return jsonOk({ updated: true });
+    const response = jsonOk({ updated: true });
+    if (!session) {
+      const userAgent = request.headers.get('user-agent') || 'Browser';
+      const newSession = createSession(userId, {
+        ipHash: clientIp ? sha256(clientIp) : null,
+        uaHash: userAgent ? sha256(userAgent) : null,
+      });
+      setSessionCookie(response, newSession.token);
+    }
+    return response;
   } catch (error) {
     return handleRouteError(error);
   }

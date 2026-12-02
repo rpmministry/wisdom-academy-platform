@@ -216,6 +216,7 @@ export async function POST(request: NextRequest) {
     const baseUrl = appUrl(request);
 
     let emailSent = false;
+    let emailError: string | null = null;
     try {
       const mailResult = await sendPazWelcomeEmail({
         to: approval.user.email,
@@ -227,8 +228,12 @@ export async function POST(request: NextRequest) {
         loginUrl: `${baseUrl}/login`,
       });
       emailSent = mailResult.sent;
-    } catch {
+      if (!mailResult.sent) {
+        emailError = mailResult.detail || mailResult.skipped || 'unknown';
+      }
+    } catch (err) {
       emailSent = false;
+      emailError = err instanceof Error ? err.message : 'network_error';
     }
 
     const response = jsonOk({
@@ -244,6 +249,7 @@ export async function POST(request: NextRequest) {
       directEntryToken,
       temporaryPassword,
       emailSent,
+      emailError,
     });
 
     // Iniciar sesión automáticamente del estudiante para acceso inmediato a clases

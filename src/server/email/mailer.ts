@@ -5,7 +5,11 @@ import { appUrl, emailConfig } from '../config';
  * Los enlaces contienen tokens de un solo uso; nunca se registran en logs.
  */
 
-export type MailResult = { sent: boolean; skipped?: 'not_configured' | 'provider_error' };
+export type MailResult = {
+  sent: boolean;
+  skipped?: 'not_configured' | 'provider_error';
+  detail?: string;
+};
 
 function escapeHtml(value: string): string {
   return value
@@ -73,9 +77,15 @@ async function sendEmail(input: {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      // No se registra el destinatario ni el cuerpo del mensaje.
-      console.error('[email] Resend respondió con estado', response.status);
-      return { sent: false, skipped: 'provider_error' };
+      let detail = `HTTP ${response.status}`;
+      try {
+        const errBody = (await response.json()) as { message?: string; name?: string };
+        if (errBody?.message) detail = `${response.status}: ${errBody.message}`;
+      } catch {
+        // ignorar error de parseo
+      }
+      console.error('[email] Resend respondió con estado', response.status, detail);
+      return { sent: false, skipped: 'provider_error', detail };
     }
     return { sent: true };
   } catch (error) {

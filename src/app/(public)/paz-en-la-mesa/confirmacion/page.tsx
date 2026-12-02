@@ -23,6 +23,7 @@ interface ConfirmResult {
   directEntryToken?: string | null;
   temporaryPassword?: string | null;
   emailSent?: boolean;
+  emailError?: string | null;
 }
 
 function PazConfirmacionContent() {
@@ -34,6 +35,8 @@ function PazConfirmacionContent() {
   const [customPass, setCustomPass] = useState('');
   const [passStatus, setPassStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [passMsg, setPassMsg] = useState('');
+  const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [resendMsg, setResendMsg] = useState('');
   const executedRef = useRef(false);
 
   const payphoneId = searchParams.get('id') || searchParams.get('transactionId') || '';
@@ -326,10 +329,50 @@ function PazConfirmacionContent() {
                   Puedes entrar con 1 clic usando el botón de abajo o con tu contraseña habitual.
                 </div>
               )}
-              <div style={{ fontSize: '0.82rem', color: '#2d6a4f', marginTop: '0.25rem' }}>
-                {data?.emailSent
-                  ? `Te enviamos un correo a ${data.buyerEmail} con tus credenciales y tu enlace de acceso directo.`
-                  : 'Guarda estos datos o personaliza tu contraseña aquí mismo para ingresar desde cualquier dispositivo.'}
+              <div style={{ fontSize: '0.82rem', color: '#2d6a4f', marginTop: '0.25rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+                <span>
+                  {resendStatus === 'sent'
+                    ? `✓ Correo reenviado a ${data?.buyerEmail}.`
+                    : data?.emailSent
+                      ? `Te enviamos un correo a ${data.buyerEmail} con tus credenciales y tu enlace de acceso directo.`
+                      : 'Guarda estos datos o reenvía tus credenciales a tu correo.'}
+                </span>
+                <button
+                  type="button"
+                  disabled={resendStatus === 'sending'}
+                  onClick={async () => {
+                    setResendStatus('sending');
+                    setResendMsg('');
+                    try {
+                      await apiFetch('/api/paz/resend-welcome', {
+                        method: 'POST',
+                        body: {
+                          reference: data?.reference || clientTransactionId,
+                          directEntryToken: data?.directEntryToken || undefined,
+                        },
+                      });
+                      setResendStatus('sent');
+                    } catch (err) {
+                      setResendStatus('error');
+                      setResendMsg(errorMessage(err));
+                    }
+                  }}
+                  style={{
+                    background: '#ffffff',
+                    border: '1px solid #c9d4cc',
+                    borderRadius: '6px',
+                    padding: '0.2rem 0.6rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    color: '#1b4332',
+                  }}
+                >
+                  {resendStatus === 'sending' ? 'Enviando…' : 'Reenviar correo'}
+                </button>
+                {(resendStatus === 'error' && resendMsg) && (
+                  <span style={{ width: '100%', color: '#b42318' }}>{resendMsg}</span>
+                )}
               </div>
             </div>
 
