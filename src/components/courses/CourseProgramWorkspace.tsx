@@ -239,7 +239,23 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
           <LmsIcon name="arrow" size={11} />
           <strong>{program.title}</strong>
         </nav>
-        {!program.released && (
+        {isPaz ? (
+          <div
+            role="status"
+            style={{
+              margin: '0 0 1rem',
+              padding: '0.9rem 1rem',
+              borderRadius: 14,
+              border: '1px solid rgba(197, 160, 89, 0.45)',
+              background: 'rgba(197, 160, 89, 0.14)',
+              color: 'var(--text-primary)',
+              fontSize: '0.88rem',
+              lineHeight: 1.55,
+            }}
+          >
+            <strong>Sesión exclusiva en vivo:</strong> martes 22 de diciembre · 20:00 (hora de Ecuador).
+          </div>
+        ) : !program.released ? (
           <div
             role="status"
             style={{
@@ -255,9 +271,9 @@ export const CourseProgramWorkspace: React.FC<CourseProgramWorkspaceProps> = ({
           >
             <strong>Contenido en preventa.</strong> Las clases y el Cuaderno de Trabajo se
             desbloquean el {formatReleaseLabel(program.releaseAt)}. Tu acceso ya está
-            confirmado y la sesión exclusiva en vivo se realizará el martes 22 de diciembre.
+            confirmado.
           </div>
-        )}
+        ) : null}
         <section className={`wa-lms-hero ${isPaz ? 'is-paz' : ''}`}>
           <div className="wa-lms-hero-media">
             {program.coverImageUrl ? (
