@@ -20,23 +20,23 @@ export function pazBannerCopy(now: Date = new Date()): {
   const phase = pazPhaseAt(now);
   if (phase === 'anticipation') {
     return {
-      headline: 'NUEVO TALLER DE FIN DE AÑO · ESTRENO 8 DE DICIEMBRE',
-      detail: 'Preventa Madrugador USD 27 por hogar · abre el jueves 3 de diciembre, 20:00',
-      cta: 'Ver el taller',
+      headline: 'PREVENTA LISTA Y ACTIVA · CLASES YA LIBERADAS',
+      detail: 'Del 3 al 8 de diciembre en USD 27 por hogar · Después precio normal USD 37',
+      cta: 'Inscripción',
     };
   }
   if (phase === 'presale') {
     return {
-      headline: 'PREVENTA MADRUGADOR ACTIVA · USD 27 POR HOGAR',
-      detail: 'Las clases se liberan el 8 de diciembre · Precio oficial USD 37 desde el 9 de diciembre',
-      cta: 'Reservar mi lugar',
+      headline: 'PREVENTA LISTA Y ACTIVA · CLASES YA LIBERADAS',
+      detail: 'Del 3 al 8 de diciembre en USD 27 por hogar · Después precio normal USD 37',
+      cta: 'Inscripción',
     };
   }
   if (phase === 'official') {
     return {
-      headline: 'PRECIO OFICIAL USD 37 POR HOGAR',
+      headline: 'PRECIO OFICIAL USD 37 POR HOGAR · CLASES LIBERADAS',
       detail: 'Inscripciones abiertas hasta el domingo 20 de diciembre · 23:59',
-      cta: 'Inscribirme',
+      cta: 'Inscripción',
     };
   }
   return {

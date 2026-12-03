@@ -21,7 +21,7 @@ export const PAZ_BRAND = {
   institution: 'Wisdom Academy',
   foundation: 'Fundación Casa Main',
   agency: 'AlsizTech',
-  eyebrow: 'NUEVO TALLER DE FIN DE AÑO · ESTRENO 8 DE DICIEMBRE',
+  eyebrow: 'PREVENTA ACTIVA DEL 3 AL 8 DE DICIEMBRE · CLASES YA LIBERADAS',
   kicker: 'La Mesa Real · Cierre de año 2026',
   description:
     'Una experiencia de cuatro clases magistrales, un cuaderno de trabajo de 24 páginas, una sesión exclusiva en vivo y un reto de 7 días para cerrar el año con la mesa limpia, los bolsillos ordenados y el altar familiar encendido.',
@@ -75,7 +75,7 @@ export const PAZ_PRICING = {
   presaleLabel: 'Preventa Madrugador',
   officialLabel: 'Precio Oficial',
   scholarshipLabel: 'Beca un Hogar',
-  presaleWindow: 'Del 2 al 8 de diciembre',
+  presaleWindow: 'Del 3 al 8 de diciembre',
   officialWindow: 'Del 9 al 20 de diciembre',
   scholarshipDescription:
     'Aporta USD 27 para que un matrimonio vulnerable de la Fundación Casa Main reciba el taller completo.',
@@ -126,7 +126,7 @@ export const PAZ_LIVE_EVENTS = [
     dateLabel: 'Martes 1 de diciembre · 20:00',
     title: '¿Es Dios o es mi miedo?',
     description: 'Cómo escuchar Su voz y discernir tu mapa para el 2027.',
-    cta: 'Reserva tu cupo',
+    cta: 'Inscripción al taller',
     status: 'previo',
   },
   {
@@ -775,7 +775,7 @@ export const PAZ_FAQ = [
   {
     question: '¿Cuándo puedo entrar a las clases?',
     answer:
-      'Las cuatro clases y el Cuaderno de Trabajo se desbloquean el martes 8 de diciembre de 2026. Quien compra en preventa recibe confirmación inmediata, el video de bienvenida y acceso a la comunidad; las clases se liberan el día del estreno.',
+      'Las cuatro clases y el Cuaderno de Trabajo ya están liberados en la plataforma para todos los inscritos. Quien se inscribe en preventa (del 3 al 8 de diciembre por USD 27) recibe acceso inmediato al aula virtual y a la comunidad; después el precio normal será de USD 37.',
   },
   {
     question: '¿El precio es por persona o por hogar?',

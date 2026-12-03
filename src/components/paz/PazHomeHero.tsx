@@ -49,7 +49,7 @@ export function PazHomeHero() {
               <WisdomIcon name="book" size={16} /> Ver el temario completo
             </Link>
             <Link href="/paz-en-la-mesa#inscripcion" className="paz-btn paz-btn--ghost">
-              <WisdomIcon name="credit-card" size={16} /> Reservar mi lugar
+              <WisdomIcon name="credit-card" size={16} /> Inscripción
             </Link>
           </div>
 

@@ -173,7 +173,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
                 onClick={() => scrollToEnrollment('presale')}
                 className="paz-btn paz-btn--primary"
               >
-                <WisdomIcon name="credit-card" size={16} /> Reservar mi lugar
+                <WisdomIcon name="credit-card" size={16} /> Inscripción
               </button>
               <a href="#clases" className="paz-btn paz-btn--ghost">
                 <WisdomIcon name="book" size={16} /> Ver el temario
@@ -431,8 +431,8 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
                 <span>{PAZ_PRICING.unit}</span>
               </div>
               <p>
-                Confirmación inmediata, video de bienvenida y entrada a la comunidad. Las
-                clases y el cuaderno se desbloquean el 8 de diciembre.
+                Confirmación inmediata, acceso directo al aula virtual y entrada a la comunidad. Las
+                clases y el cuaderno ya están liberados para que empieces hoy.
               </p>
               <ul>
                 {PAZ_PRICING.includes.map((item) => (
@@ -445,7 +445,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
                 className="paz-btn paz-btn--primary"
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                Reservar en preventa
+                Inscripción en preventa
               </button>
             </article>
 
@@ -559,7 +559,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               <WisdomIcon name="users" size={16} /> Chatear al WhatsApp (+593 99 875 5759)
             </a>
             <div className="paz-alert paz-alert--info" style={{ marginTop: '1rem' }}>
-              <strong>Fechas clave:</strong> Preventa activa desde el 2 de diciembre, estreno y liberación de clases el 8 de diciembre, precio oficial del 9 al 20 de diciembre y sesión en vivo para alumnos el 22 de diciembre.
+              <strong>Fechas clave:</strong> Preventa activa del 3 al 8 de diciembre en USD 27 (clases ya liberadas), precio normal de USD 37 del 9 al 20 de diciembre y sesión en vivo para alumnos el 22 de diciembre.
             </div>
           </div>
           <PazLeadForm id="paz-lead-form" source="landing" title="Quiero recibir el temario" />

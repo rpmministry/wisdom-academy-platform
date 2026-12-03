@@ -130,7 +130,7 @@ export function pazPhaseLabel(phase: PazPhase): string {
     case 'anticipation':
       return 'Preventa abre el 3 de diciembre · 20:00';
     case 'presale':
-      return 'Preventa Madrugador activa';
+      return 'Preventa activa · Clases ya liberadas';
     case 'official':
       return 'Precio oficial activo';
     default:
@@ -160,8 +160,8 @@ export function pazNextMilestone(now: Date = new Date()): {
   if (phase === 'presale') {
     return {
       id: 'launch',
-      label: 'Estreno y liberación de clases',
-      targetIso: pazPublicConfig.launchAt,
+      label: 'Cierre de preventa · USD 27',
+      targetIso: pazPublicConfig.presaleEndsAt,
     };
   }
   if (phase === 'official') {

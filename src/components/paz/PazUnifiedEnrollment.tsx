@@ -226,7 +226,7 @@ export function PazUnifiedEnrollment({
               color: '#2b2927',
             }}
           >
-            ¡Tu lugar ha sido reservado!
+            ¡Tu inscripción ha sido registrada!
           </h3>
           <p style={{ fontSize: '1rem', color: '#5c5847', margin: 0, lineHeight: 1.5 }}>
             Bienvenido a <strong>Paz en la mesa, orden en el bolsillo y fuego en el corazón</strong>. Hemos registrado tus datos con éxito.
@@ -411,7 +411,7 @@ export function PazUnifiedEnrollment({
         >
           <strong>Próximos pasos para disfrutar tu taller:</strong>
           <span>1. Guarda tu código de inscripción (<strong>{pago.reference}</strong>) para cualquier consulta o soporte.</span>
-          <span>2. Las cuatro clases y el Cuaderno de Trabajo se liberan el <strong>8 de diciembre de 2026</strong>.</span>
+          <span>2. Las cuatro clases y el Cuaderno de Trabajo ya están liberados para ti en el aula virtual.</span>
           <span>3. La sesión exclusiva para alumnos será el <strong>martes 22 de diciembre a las 20:00</strong> y el Reto de 7 días se llevará a cabo del 23 al 30 de diciembre.</span>
           <div style={{ marginTop: '0.75rem' }}>
             <button
@@ -481,7 +481,7 @@ export function PazUnifiedEnrollment({
             lineHeight: 1.25,
           }}
         >
-          Reserva tu lugar en el taller
+          Inscripción al taller
         </h3>
         <p style={{ margin: 0, fontSize: '0.95rem', color: 'rgba(250,248,245,0.85)', lineHeight: 1.45 }}>
           Un solo acceso por hogar. Completa tus datos, selecciona tu forma de pago y accede a la comunidad oficial.
@@ -917,7 +917,7 @@ export function PazUnifiedEnrollment({
           {status === 'sending'
             ? 'Procesando tu inscripción…'
             : method === 'bank_transfer'
-            ? `Reservar mi lugar · ${formatPazUsd(amountCents)} por transferencia`
+            ? `Inscripción · ${formatPazUsd(amountCents)} por transferencia`
             : `Pagar ${formatPazUsd(amountCents)} con tarjeta PayPhone`}
         </button>
 
