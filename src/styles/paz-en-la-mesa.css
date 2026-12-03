@@ -4067,8 +4067,8 @@
 /* Aislamiento de estilos para la Cajita de Pagos PayPhone */
 #payphone-payment-box-container {
   width: 100%;
+  display: block;
   box-sizing: border-box;
-  text-align: left;
   line-height: normal;
 }
 
@@ -4076,11 +4076,4 @@
 #payphone-payment-box-container *::before,
 #payphone-payment-box-container *::after {
   box-sizing: border-box;
-}
-
-#payphone-payment-box-container img,
-#payphone-payment-box-container svg {
-  display: inline-block;
-  vertical-align: middle;
-  max-width: none;
 }
