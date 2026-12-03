@@ -266,9 +266,10 @@ export function PayPhoneBox({
         background: 'var(--paz-card-bg, #ffffff)',
         border: '1px solid rgba(197, 160, 89, 0.4)',
         boxShadow: '0 12px 36px rgba(43, 41, 39, 0.08)',
-        padding: '1.75rem',
-        margin: '1.5rem 0',
+        padding: 'clamp(0.85rem, 2.5vw, 1.4rem)',
+        margin: '0.75rem 0',
         fontFamily: 'var(--paz-sans, sans-serif)',
+        overflow: 'hidden',
       }}
     >
       <div
@@ -276,8 +277,10 @@ export function PayPhoneBox({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          paddingBottom: '1rem',
-          marginBottom: '1.25rem',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          paddingBottom: '0.9rem',
+          marginBottom: '1rem',
           borderBottom: '1px solid rgba(197, 160, 89, 0.2)',
         }}
       >
@@ -444,10 +447,9 @@ export function PayPhoneBox({
           <div
             id={containerId}
             style={{
+              width: '100%',
               minHeight: '220px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              display: 'block',
             }}
           />
         </div>

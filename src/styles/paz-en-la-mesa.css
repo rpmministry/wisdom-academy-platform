@@ -4057,9 +4057,30 @@
 }
 
 @media (max-width: 768px) {
-  .paz-world input,
-  .paz-world select,
-  .paz-world textarea {
+  .paz-world input:not(#payphone-payment-box-container input),
+  .paz-world select:not(#payphone-payment-box-container select),
+  .paz-world textarea:not(#payphone-payment-box-container textarea) {
     font-size: 16px !important;
   }
+}
+
+/* Aislamiento de estilos para la Cajita de Pagos PayPhone */
+#payphone-payment-box-container {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  line-height: normal;
+}
+
+#payphone-payment-box-container *,
+#payphone-payment-box-container *::before,
+#payphone-payment-box-container *::after {
+  box-sizing: border-box;
+}
+
+#payphone-payment-box-container img,
+#payphone-payment-box-container svg {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: none;
 }
