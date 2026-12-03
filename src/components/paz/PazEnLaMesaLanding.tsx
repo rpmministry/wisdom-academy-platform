@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { PazEnLaMesaLogo } from '@/components/paz/PazEnLaMesaLogo';
@@ -319,16 +318,6 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
                 <h3>{resource.title}</h3>
                 <p>{resource.description}</p>
                 <small>{resource.meta}</small>
-                {resource.id === 'cuaderno' && pazPublicConfig.notebookUrl ? (
-                  <a
-                    className="paz-btn paz-btn--ghost paz-btn--small"
-                    href={pazPublicConfig.notebookUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <WisdomIcon name="download" size={15} /> Descargar cuaderno
-                  </a>
-                ) : null}
                 {resource.id === 'bienvenida' && pazPublicConfig.welcomeVideoUrl ? (
                   <a
                     className="paz-btn paz-btn--ghost paz-btn--small"
@@ -375,16 +364,12 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               racha. La consistencia vence a la intensidad.
             </p>
             <div className="paz-actions">
-              <Link href="/cursos/paz-en-la-mesa/reto" className="paz-btn paz-btn--gold">
-                <WisdomIcon name="award" size={16} /> Abrir mi checklist
-              </Link>
               <button
                 type="button"
                 onClick={() => scrollToEnrollment('presale')}
-                className="paz-btn paz-btn--ghost"
-                style={{ color: '#faf8f5', borderColor: 'rgba(250,248,245,.35)' }}
+                className="paz-btn paz-btn--gold"
               >
-                <WisdomIcon name="calendar" size={16} /> Inscribirme al taller
+                <WisdomIcon name="calendar" size={16} /> Inscripción al taller
               </button>
             </div>
           </div>
