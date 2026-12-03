@@ -918,3 +918,106 @@ export function updatePazPaymentAdminInfo(
   ) as PazPaymentIntentRow;
   return toPaymentView(updated);
 }
+
+export interface PazEnrollmentResetSummary {
+  deletedIntents: number;
+  deletedCodes: number;
+  deletedLeads: number;
+  deletedEnrollments: number;
+  deletedEntitlements: number;
+  deletedOrders: number;
+}
+
+/**
+ * Reinicia los registros de inscripción, pagos de prueba, códigos y analítica
+ * del taller «Paz en la mesa» para comenzar el conteo real desde cero,
+ * preservando las cuentas de administradores/docentes y sus accesos manuales.
+ */
+export function resetPazEnrollments(actor: AuthUser): PazEnrollmentResetSummary {
+  const program = getPazProgram();
+  const staffRows = prepare(`
+    SELECT DISTINCT user_id FROM user_roles
+    WHERE role_code IN ('platform_owner', 'principal_admin', 'delegated_admin', 'instructor')
+      AND revoked_at IS NULL
+  `).all() as Array<{ user_id: string }>;
+  const staffIds = new Set(staffRows.map((r) => r.user_id));
+
+  const summary = withTransaction((): PazEnrollmentResetSummary => {
+    const deletedIntents = Number(
+      prepare('DELETE FROM paz_payment_intents').run().changes || 0
+    );
+    const deletedCodes = Number(
+      prepare('DELETE FROM paz_access_codes').run().changes || 0
+    );
+    const deletedLeads = Number(
+      prepare('DELETE FROM paz_leads').run().changes || 0
+    );
+
+    let deletedEnrollments = 0;
+    let deletedEntitlements = 0;
+    let deletedOrders = 0;
+
+    if (program) {
+      prepare('DELETE FROM paz_student_sessions WHERE program_id = ?').run(program.id);
+      prepare('DELETE FROM paz_class_activity WHERE program_id = ?').run(program.id);
+      prepare('DELETE FROM paz_challenge_days WHERE program_id = ?').run(program.id);
+
+      const enrRows = prepare(
+        'SELECT id, user_id FROM enrollments WHERE resource_id = ?'
+      ).all(program.resource_id) as Array<{ id: string; user_id: string }>;
+      for (const row of enrRows) {
+        if (!staffIds.has(row.user_id)) {
+          deletedEnrollments += Number(
+            prepare('DELETE FROM enrollments WHERE id = ?').run(row.id).changes || 0
+          );
+        }
+      }
+
+      const entRows = prepare(
+        "SELECT id, user_id, origin FROM entitlements WHERE resource_id = ? AND origin <> 'manual_owner'"
+      ).all(program.resource_id) as Array<{ id: string; user_id: string; origin: string }>;
+      for (const row of entRows) {
+        if (!staffIds.has(row.user_id)) {
+          deletedEntitlements += Number(
+            prepare('DELETE FROM entitlements WHERE id = ?').run(row.id).changes || 0
+          );
+        }
+      }
+
+      const productId = productIdForProgram(program);
+      const orderRows = prepare(`
+        SELECT DISTINCT o.id, o.user_id
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.id
+        WHERE oi.product_id = ?
+      `).all(productId) as Array<{ id: string; user_id: string }>;
+      for (const row of orderRows) {
+        if (!staffIds.has(row.user_id)) {
+          prepare('DELETE FROM order_items WHERE order_id = ?').run(row.id);
+          deletedOrders += Number(
+            prepare('DELETE FROM orders WHERE id = ?').run(row.id).changes || 0
+          );
+        }
+      }
+    }
+
+    return {
+      deletedIntents,
+      deletedCodes,
+      deletedLeads,
+      deletedEnrollments,
+      deletedEntitlements,
+      deletedOrders,
+    };
+  });
+
+  writeAudit({
+    actor,
+    action: 'paz.enrollments.reset',
+    entityType: 'course_program',
+    entityId: program?.id || PAZ_PROGRAM_SLUG,
+    after: summary,
+  });
+
+  return summary;
+}

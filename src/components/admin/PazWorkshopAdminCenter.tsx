@@ -447,6 +447,40 @@ export function PazWorkshopAdminCenter() {
           >
             <WisdomIcon name="refresh" size={14} /> Actualizar
           </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const confirmed = window.confirm(
+                '¿Seguro que deseas reiniciar a cero todas las inscripciones, pagos, códigos y estadísticas de prueba del taller? Esta acción no borra cuentas de administradores.'
+              );
+              if (!confirmed) return;
+              setActionBusy('reset');
+              setMessage('');
+              setErrorBanner('');
+              try {
+                const res = await apiFetch<{
+                  summary: {
+                    deletedIntents: number;
+                    deletedEnrollments: number;
+                  };
+                }>('/api/paz/reset-enrollments', { method: 'POST', body: {} });
+                setMessage(
+                  `Conteo reiniciado correctamente (se limpiaron ${res.summary.deletedIntents} registros de pago y ${res.summary.deletedEnrollments} matrículas de prueba).`
+                );
+                await loadData();
+              } catch (err) {
+                setErrorBanner(errorMessage(err));
+              } finally {
+                setActionBusy(null);
+              }
+            }}
+            className="paz-btn paz-btn--ghost paz-btn--small"
+            style={{ color: '#9b1c1c', borderColor: 'rgba(155, 28, 28, 0.35)' }}
+            disabled={loading || actionBusy === 'reset'}
+          >
+            <WisdomIcon name="shield" size={14} />{' '}
+            {actionBusy === 'reset' ? 'Reiniciando…' : 'Reiniciar conteo'}
+          </button>
         </div>
       </div>
 
