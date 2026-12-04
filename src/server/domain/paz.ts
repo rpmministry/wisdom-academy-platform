@@ -385,6 +385,34 @@ export function createPazPaymentIntent(
         WHERE id = ? AND status = 'pending'
       `).run(nowIso(), existing.id);
     } else {
+      const updates: string[] = [];
+      const params: string[] = [];
+      const nextPhone = normalizePhone(input.buyerPhone);
+      const nextTransferRef = cleanText(input.transferReference, 120);
+      const nextNote = cleanText(input.note, 1000);
+      if (nextPhone && nextPhone !== existing.buyer_phone) {
+        updates.push('buyer_phone = ?');
+        params.push(nextPhone);
+      }
+      if (nextTransferRef && nextTransferRef !== existing.transfer_reference) {
+        updates.push('transfer_reference = ?');
+        params.push(nextTransferRef);
+      }
+      if (nextNote && nextNote !== existing.note) {
+        updates.push('note = ?');
+        params.push(nextNote);
+      }
+      if (updates.length > 0) {
+        updates.push('updated_at = ?');
+        params.push(nowIso(), existing.id);
+        prepare(`UPDATE paz_payment_intents SET ${updates.join(', ')} WHERE id = ?`).run(
+          ...params
+        );
+        const refreshed = prepare('SELECT * FROM paz_payment_intents WHERE id = ?').get(
+          existing.id
+        ) as PazPaymentIntentRow;
+        return { intent: toPaymentView(refreshed), created: false };
+      }
       return { intent: toPaymentView(existing), created: false };
     }
   }
@@ -841,16 +869,43 @@ export function setPazChallengeDay(
 
 export function attachPazPaymentReceipt(
   intentId: string,
-  receipt: { filename: string; mime: string; storagePath: string }
+  receipt: {
+    filename: string;
+    mime: string;
+    storagePath: string;
+    dataBase64?: string;
+    sizeBytes?: number;
+  }
 ): PazPaymentIntentView {
   const now = nowIso();
+  const safeFilename = cleanText(receipt.filename, 180) || 'comprobante';
+  const safeMime = cleanText(receipt.mime, 100) || 'application/octet-stream';
+  if (receipt.dataBase64) {
+    prepare(`
+      INSERT INTO paz_payment_receipts (intent_id, filename, mime, size_bytes, data_base64, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(intent_id) DO UPDATE SET
+        filename = excluded.filename,
+        mime = excluded.mime,
+        size_bytes = excluded.size_bytes,
+        data_base64 = excluded.data_base64,
+        created_at = excluded.created_at
+    `).run(
+      intentId,
+      safeFilename,
+      safeMime,
+      receipt.sizeBytes ?? Math.floor((receipt.dataBase64.length * 3) / 4),
+      receipt.dataBase64,
+      now
+    );
+  }
   prepare(`
     UPDATE paz_payment_intents
     SET receipt_filename = ?, receipt_mime = ?, receipt_path = ?, updated_at = ?
     WHERE id = ?
   `).run(
-    cleanText(receipt.filename, 180),
-    cleanText(receipt.mime, 100),
+    safeFilename,
+    safeMime,
     receipt.storagePath,
     now,
     intentId

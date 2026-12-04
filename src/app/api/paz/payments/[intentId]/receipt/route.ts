@@ -37,14 +37,36 @@ export async function GET(
       throw new ApiError(404, 'RECEIPT_NOT_FOUND', 'No hay un comprobante adjunto para esta inscripción.');
     }
 
-    const baseDir = path.resolve(process.env.PAZ_RECEIPTS_DIR || '.data/paz-receipts');
-    const resolvedPath = path.resolve(row.receipt_path);
-    if (!resolvedPath.startsWith(baseDir) || !fs.existsSync(resolvedPath)) {
-      throw new ApiError(404, 'RECEIPT_FILE_MISSING', 'El archivo del comprobante no está disponible en el servidor.');
+    let bytes: Buffer;
+    let mime = row.receipt_mime || 'application/octet-stream';
+    let filename = row.receipt_filename || `${row.reference}-comprobante`;
+
+    const dbReceipt = prepare(`
+      SELECT filename, mime, data_base64
+      FROM paz_payment_receipts
+      WHERE intent_id = ?
+    `).get(row.id) as
+      | {
+          filename: string;
+          mime: string;
+          data_base64: string;
+        }
+      | undefined;
+
+    if (dbReceipt?.data_base64) {
+      bytes = Buffer.from(dbReceipt.data_base64, 'base64');
+      mime = dbReceipt.mime || mime;
+      filename = dbReceipt.filename || filename;
+    } else {
+      const baseDir = path.resolve(process.env.PAZ_RECEIPTS_DIR || '.data/paz-receipts');
+      const resolvedPath = path.resolve(row.receipt_path);
+      if (!resolvedPath.startsWith(baseDir) || !fs.existsSync(resolvedPath)) {
+        throw new ApiError(404, 'RECEIPT_FILE_MISSING', 'El archivo del comprobante no está disponible en el servidor.');
+      }
+      bytes = fs.readFileSync(resolvedPath);
     }
 
-    const bytes = fs.readFileSync(resolvedPath);
-    const safeName = (row.receipt_filename || `${row.reference}-comprobante`).replace(/[^A-Za-z0-9._-]/g, '_');
+    const safeName = filename.replace(/[^A-Za-z0-9._-]/g, '_');
 
     writeAudit({
       actor: user,
@@ -54,10 +76,10 @@ export async function GET(
       after: { reference: row.reference },
     });
 
-    return new NextResponse(bytes, {
+    return new NextResponse(new Uint8Array(bytes), {
       status: 200,
       headers: {
-        'Content-Type': row.receipt_mime || 'application/octet-stream',
+        'Content-Type': mime,
         'Content-Disposition': `inline; filename="${safeName}"`,
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',

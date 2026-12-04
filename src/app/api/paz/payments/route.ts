@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { NextRequest } from 'next/server';
 import {
   ApiError,
@@ -22,11 +20,30 @@ import { pazBankDetails, pazPayphoneUrl } from '@/lib/paz-en-la-mesa/server';
 
 const ALLOWED_RECEIPT_MIMES: Record<string, string> = {
   'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/pjpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
 };
-const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+const EXTENSION_TO_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.pdf': 'application/pdf',
+};
+const MAX_RECEIPT_BYTES = 4.5 * 1024 * 1024;
+
+function resolveReceiptMime(file: File): string {
+  const rawType = (file.type || '').trim().toLowerCase();
+  if (ALLOWED_RECEIPT_MIMES[rawType]) {
+    return rawType === 'image/jpg' || rawType === 'image/pjpeg' ? 'image/jpeg' : rawType;
+  }
+  const lowerName = (file.name || '').trim().toLowerCase();
+  const matchedExt = Object.keys(EXTENSION_TO_MIME).find((ext) => lowerName.endsWith(ext));
+  return matchedExt ? EXTENSION_TO_MIME[matchedExt] : '';
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -81,6 +98,7 @@ export async function POST(request: NextRequest) {
       consent?: unknown;
     } = {};
     let receiptFile: File | null = null;
+    let receiptMime = '';
 
     if (contentType.includes('multipart/form-data')) {
       const form = await request.formData();
@@ -99,9 +117,14 @@ export async function POST(request: NextRequest) {
       const fileEntry = form.get('receipt');
       if (fileEntry instanceof File && fileEntry.size > 0) {
         if (fileEntry.size > MAX_RECEIPT_BYTES) {
-          throw new ApiError(400, 'RECEIPT_TOO_LARGE', 'El comprobante no debe superar los 5 MB.');
+          throw new ApiError(
+            400,
+            'RECEIPT_TOO_LARGE',
+            'El comprobante no debe superar los 4.5 MB.'
+          );
         }
-        if (!ALLOWED_RECEIPT_MIMES[fileEntry.type]) {
+        const resolvedMime = resolveReceiptMime(fileEntry);
+        if (!resolvedMime || !ALLOWED_RECEIPT_MIMES[resolvedMime]) {
           throw new ApiError(
             400,
             'RECEIPT_INVALID_TYPE',
@@ -109,6 +132,7 @@ export async function POST(request: NextRequest) {
           );
         }
         receiptFile = fileEntry;
+        receiptMime = resolvedMime;
       }
     } else {
       body = await readJsonBody<typeof body>(request, 24 * 1024);
@@ -141,16 +165,14 @@ export async function POST(request: NextRequest) {
     );
 
     if (receiptFile && result.intent.method === 'bank_transfer') {
-      const ext = ALLOWED_RECEIPT_MIMES[receiptFile.type] || 'bin';
-      const dir = path.resolve(process.env.PAZ_RECEIPTS_DIR || '.data/paz-receipts');
-      fs.mkdirSync(dir, { recursive: true });
-      const filePath = path.join(dir, `${result.intent.id}.${ext}`);
+      const ext = ALLOWED_RECEIPT_MIMES[receiptMime] || 'bin';
       const buffer = Buffer.from(await receiptFile.arrayBuffer());
-      fs.writeFileSync(filePath, buffer);
       const updatedIntent = attachPazPaymentReceipt(result.intent.id, {
         filename: receiptFile.name || `${result.intent.reference}.${ext}`,
-        mime: receiptFile.type,
-        storagePath: filePath,
+        mime: receiptMime,
+        storagePath: `db:${result.intent.id}`,
+        dataBase64: buffer.toString('base64'),
+        sizeBytes: buffer.length,
       });
       result = { ...result, intent: updatedIntent };
     }

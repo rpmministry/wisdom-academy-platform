@@ -712,6 +712,66 @@
   padding: 0 !important;
 }
 
+.wa-auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.3rem;
+  margin-bottom: var(--wa-space-4);
+  border-radius: var(--wa-radius-md);
+  background-color: var(--bg-subtle, rgba(140, 118, 82, 0.08));
+  border: 1px solid var(--border-subtle);
+}
+
+.wa-auth-tab {
+  min-height: 40px;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: calc(var(--wa-radius-md) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--wa-font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wa-auth-tab:hover {
+  color: var(--text-primary);
+}
+
+.wa-auth-tab--active {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
+
+.wa-auth-code-hint {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.wa-auth-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.wa-auth-switch-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brand-gold-dark, #8f6820);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .wa-auth-page .wa-input-group label {
   color: var(--text-primary) !important;
 }

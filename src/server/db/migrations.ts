@@ -1188,4 +1188,18 @@ export const MIGRATIONS: Migration[] = [
       ALTER TABLE paz_payment_intents ADD COLUMN admin_notes TEXT;
     `,
   },
+  {
+    version: 13,
+    name: 'taller_paz_en_la_mesa_comprobantes_db',
+    sql: `
+      CREATE TABLE IF NOT EXISTS paz_payment_receipts (
+        intent_id TEXT PRIMARY KEY REFERENCES paz_payment_intents(id) ON DELETE CASCADE,
+        filename TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        data_base64 TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];

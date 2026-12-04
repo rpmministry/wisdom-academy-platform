@@ -26,6 +26,55 @@ interface TransferResponse {
   };
 }
 
+const MAX_CLIENT_UPLOAD_BYTES = 4.2 * 1024 * 1024;
+const IMAGE_COMPRESS_THRESHOLD_BYTES = 900 * 1024;
+
+async function compressReceiptImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.size <= IMAGE_COMPRESS_THRESHOLD_BYTES) {
+    return file;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1600;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = maxDim / Math.max(width, height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          const baseName = file.name.replace(/\.[^.]+$/, '') || 'comprobante';
+          resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.82
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export function PazBankTransferSection({
   bank,
   phase,
@@ -109,7 +158,11 @@ export function PazBankTransferSection({
       if (transferRef.trim()) formData.append('transferReference', transferRef.trim());
       formData.append('consent', 'true');
       if (receiptFile) {
-        formData.append('receipt', receiptFile);
+        const preparedFile = await compressReceiptImageIfNeeded(receiptFile);
+        if (preparedFile.size > MAX_CLIENT_UPLOAD_BYTES) {
+          throw new Error('El comprobante supera el límite permitido (4 MB). Por favor sube una imagen o PDF más ligero.');
+        }
+        formData.append('receipt', preparedFile);
       }
 
       const res = await fetch('/api/paz/payments', {
@@ -117,14 +170,23 @@ export function PazBankTransferSection({
         body: formData,
         credentials: 'same-origin',
       });
-      const json = (await res.json()) as {
+      let json: {
         ok?: boolean;
+        message?: string;
         error?: { message?: string };
         pago?: TransferResponse['pago'];
-      };
+      } = {};
+      try {
+        json = (await res.json()) as typeof json;
+      } catch {
+        // Respuesta no JSON (ej. 413 Payload Too Large)
+      }
 
       if (!res.ok || !json.ok || !json.pago) {
-        throw new Error(json.error?.message || 'No se pudo registrar la transferencia.');
+        if (res.status === 413) {
+          throw new Error('El archivo del comprobante es demasiado pesado. Intenta con una imagen más ligera (máx. 4 MB).');
+        }
+        throw new Error(json.message || json.error?.message || 'No se pudo registrar la transferencia.');
       }
 
       setResult({ pago: json.pago });
@@ -421,7 +483,7 @@ export function PazBankTransferSection({
 
                   <div>
                     <label htmlFor={`${uid}-file`} style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--paz-ink-soft, #4a463a)', marginBottom: '0.25rem' }}>
-                      Adjuntar comprobante (JPG, PNG, WEBP o PDF · máx. 5 MB)
+                      Adjuntar comprobante (JPG, PNG, WEBP o PDF · máx. 4 MB)
                     </label>
                     <input
                       id={`${uid}-file`}
@@ -438,6 +500,11 @@ export function PazBankTransferSection({
                         fontSize: '0.85rem',
                       }}
                     />
+                    {receiptFile && (
+                      <small style={{ display: 'block', marginTop: '0.3rem', color: '#17603a', fontWeight: 600 }}>
+                        Archivo seleccionado: {receiptFile.name} ({Math.max(1, Math.round(receiptFile.size / 1024))} KB)
+                      </small>
+                    )}
                   </div>
                 </div>
 

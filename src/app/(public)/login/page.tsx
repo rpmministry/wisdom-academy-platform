@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { PublicHeader } from '@/components/layout/PublicHeader';
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, errorMessage } from '@/lib/api/client';
 import type { RolUsuario } from '@/lib/auth/types';
 
 declare global {
@@ -43,6 +43,9 @@ export default function LoginPage() {
   } = useAuth();
   const [identificador, setIdentificador] = useState('');
   const [contrasenia, setContrasenia] = useState('');
+  const [modoAcceso, setModoAcceso] = useState<'password' | 'code'>('password');
+  const [correoCodigo, setCorreoCodigo] = useState('');
+  const [codigoAcceso, setCodigoAcceso] = useState('');
   const [errorLogin, setErrorLogin] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -87,6 +90,26 @@ export default function LoginPage() {
 
   useEffect(() => {
     setHydrated(true);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const modo = params.get('modo');
+      const codeParam = params.get('code') || params.get('codigo');
+      const emailParam = params.get('email');
+      if (modo === 'codigo' || modo === 'code' || codeParam) {
+        setModoAcceso('code');
+      }
+      if (codeParam) {
+        const clean = codeParam.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 25);
+        const parts: string[] = [];
+        for (let i = 0; i < clean.length; i += 5) {
+          parts.push(clean.slice(i, i + 5));
+        }
+        setCodigoAcceso(parts.join('-'));
+      }
+      if (emailParam) {
+        setCorreoCodigo(emailParam.trim().toLowerCase());
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -155,6 +178,62 @@ export default function LoginPage() {
       script.remove();
     };
   }, [googleClientId, googleListo, manejarCredencialGoogle]);
+
+  const formatAccessCodeInput = (value: string): string => {
+    const clean = value.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 25);
+    const parts: string[] = [];
+    for (let i = 0; i < clean.length; i += 5) {
+      parts.push(clean.slice(i, i + 5));
+    }
+    return parts.join('-');
+  };
+
+  const cambiarModoAcceso = (nuevoModo: 'password' | 'code') => {
+    setErrorLogin(null);
+    if (nuevoModo === 'code' && !correoCodigo && identificador.includes('@')) {
+      setCorreoCodigo(identificador.trim().toLowerCase());
+    }
+    setModoAcceso(nuevoModo);
+  };
+
+  const handleCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hydrated || cargando) return;
+    const emailClean = correoCodigo.trim().toLowerCase();
+    const codeClean = codigoAcceso.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!emailClean || !emailClean.includes('@')) {
+      setErrorLogin('Ingresa el correo electrónico con el que te inscribiste.');
+      return;
+    }
+    if (codeClean.length !== 25) {
+      setErrorLogin('El código de acceso debe tener 25 caracteres (formato PAZ26-XXXXX-XXXXX-XXXXX-XXXXX).');
+      return;
+    }
+    setErrorLogin(null);
+    setCargando(true);
+    try {
+      const response = await apiFetch<{
+        success: boolean;
+        redirectUrl: string;
+      }>('/api/paz/codes/redeem', {
+        method: 'POST',
+        body: {
+          email: emailClean,
+          rawCode: codigoAcceso,
+        },
+      });
+      if (response.success) {
+        const destino = destinoSolicitado() || response.redirectUrl || '/cursos/paz-en-la-mesa';
+        window.location.assign(destino);
+        return;
+      }
+      setErrorLogin('No se pudo validar el código de acceso.');
+    } catch (err) {
+      setErrorLogin(errorMessage(err));
+    } finally {
+      setCargando(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,7 +326,27 @@ export default function LoginPage() {
               </div>
 
               <Card variant="surface" padding="lg" className="wa-auth-card">
-                {googleClientId && (
+                <div className="wa-auth-tabs" role="tablist" aria-label="Método de acceso">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modoAcceso === 'password'}
+                    className={`wa-auth-tab ${modoAcceso === 'password' ? 'wa-auth-tab--active' : ''}`}
+                    onClick={() => cambiarModoAcceso('password')}
+                  >
+                    Usuario y contraseña
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modoAcceso === 'code'}
+                    className={`wa-auth-tab ${modoAcceso === 'code' ? 'wa-auth-tab--active' : ''}`}
+                    onClick={() => cambiarModoAcceso('code')}
+                  >
+                    Código de acceso
+                  </button>
+                </div>
+                {modoAcceso === 'password' && googleClientId && (
                   <div className="wa-auth-google">
                     <div
                       id="wa-google-button"
@@ -269,6 +368,68 @@ export default function LoginPage() {
                   </div>
                 )}
 
+                {modoAcceso === 'code' ? (
+                  <form onSubmit={handleCodeSubmit} className="wa-auth-form" data-hydrated={hydrated ? 'true' : 'false'}>
+                    <p className="wa-auth-code-hint">
+                      Ingresa el correo electrónico de tu inscripción y el código único de 25 caracteres generado para entrar al taller.
+                    </p>
+
+                    <label className="wa-auth-field" htmlFor="login-code-email">
+                      <span>Correo electrónico de inscripción</span>
+                      <input
+                        id="login-code-email"
+                        name="correoCodigo"
+                        type="email"
+                        autoComplete="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        maxLength={200}
+                        aria-invalid={Boolean(errorLogin)}
+                        aria-describedby={errorLogin ? 'login-error' : undefined}
+                        value={correoCodigo}
+                        onChange={(e) => setCorreoCodigo(e.target.value)}
+                        placeholder="tu-correo@ejemplo.com"
+                        required
+                      />
+                    </label>
+
+                    <label className="wa-auth-field" htmlFor="login-access-code">
+                      <span>Código de acceso (25 caracteres)</span>
+                      <input
+                        id="login-access-code"
+                        name="codigoAcceso"
+                        type="text"
+                        className="wa-auth-code-input"
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        maxLength={29}
+                        aria-invalid={Boolean(errorLogin)}
+                        aria-describedby={errorLogin ? 'login-error' : undefined}
+                        value={codigoAcceso}
+                        onChange={(e) => setCodigoAcceso(formatAccessCodeInput(e.target.value))}
+                        placeholder="PAZ26-XXXXX-XXXXX-XXXXX-XXXXX"
+                        required
+                      />
+                    </label>
+
+                    <Button
+                      type="submit"
+                      variant="primary-gold"
+                      size="lg"
+                      disabled={!hydrated || cargando}
+                      cargando={cargando}
+                      aria-busy={!hydrated || cargando}
+                      style={{ marginTop: 'var(--wa-space-1)', width: '100%' }}
+                    >
+                      {!hydrated
+                        ? 'Preparando acceso…'
+                        : cargando
+                          ? 'Validando código…'
+                          : 'Ingresar con código'}
+                    </Button>
+                  </form>
+                ) : (
                 <form onSubmit={handleSubmit} className="wa-auth-form" data-hydrated={hydrated ? 'true' : 'false'}>
                   <label className="wa-auth-field" htmlFor="login-identificador">
                     <span>Usuario o correo institucional</span>
@@ -317,7 +478,14 @@ export default function LoginPage() {
                     />
                   </label>
 
-                  <div style={{ textAlign: 'right', marginTop: '-0.35rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '-0.35rem' }}>
+                    <button
+                      type="button"
+                      className="wa-auth-switch-link"
+                      onClick={() => cambiarModoAcceso('code')}
+                    >
+                      ¿Tienes un código de acceso?
+                    </button>
                     <Link
                       href="/recuperar-acceso"
                       style={{ color: 'var(--text-secondary)', fontSize: '0.72rem' }}
@@ -342,12 +510,13 @@ export default function LoginPage() {
                         : 'Ingresar a la plataforma'}
                   </Button>
                 </form>
+                )}
 
                 <div className="wa-auth-security-note">
                   <WisdomIcon name="shield" size={16} />
                   <div>
                     <strong>Acceso personal e intransferible</strong>
-                    Las cuentas nuevas se crean al completar el registro posterior a una compra.
+                    Las cuentas nuevas se crean al completar el registro posterior a una compra o al activar un código único de taller.
                     Cada estudiante accede
                     únicamente a su información académica, apuntes y calificaciones.
                   </div>
