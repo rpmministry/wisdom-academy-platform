@@ -226,6 +226,17 @@ export function getPazGeneralKpis(options: { includeTest?: boolean } = {}): PazG
   const program = getProgramRowBySlug(PAZ_PROGRAM_SLUG);
   const programId = program?.id || '';
   const testFilter = options.includeTest ? '' : 'AND (is_test = 0 OR is_test IS NULL)';
+  const entTestFilter = options.includeTest
+    ? ''
+    : `AND (
+        NOT EXISTS (SELECT 1 FROM paz_payment_intents pi WHERE pi.user_id = e.user_id AND pi.is_test = 1)
+        OR EXISTS (SELECT 1 FROM paz_payment_intents pi2 WHERE pi2.user_id = e.user_id AND (pi2.is_test = 0 OR pi2.is_test IS NULL))
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM paz_access_codes ac
+        WHERE ac.user_id = e.user_id AND ac.is_test = 1
+          AND NOT EXISTS (SELECT 1 FROM paz_access_codes ac2 WHERE ac2.user_id = e.user_id AND (ac2.is_test = 0 OR ac2.is_test IS NULL))
+      )`;
 
   // Inscritos por pasarela vs transferencia
   const totalIntents = prepare(`
@@ -253,7 +264,7 @@ export function getPazGeneralKpis(options: { includeTest?: boolean } = {}): PazG
       COUNT(DISTINCT e.user_id) AS total_entitled,
       SUM(CASE WHEN e.origin = 'manual_owner' THEN 1 ELSE 0 END) AS admin_grant
     FROM entitlements e
-    WHERE e.resource_id = ? AND e.status = 'active'
+    WHERE e.resource_id = ? AND e.status = 'active' ${entTestFilter}
   `).get(program?.resource_id || '') as { total_entitled: number; admin_grant: number };
 
   // Códigos de acceso
@@ -276,13 +287,33 @@ export function getPazGeneralKpis(options: { includeTest?: boolean } = {}): PazG
     WHERE program_id = ? ${testFilter}
   `).get(programId) as { users_with_sessions: number; total_active_seconds: number };
 
+  // Usuarios inscritos que han iniciado sesión al menos una vez (heartbeat o sesión auth)
+  const loginsAgg = prepare(`
+    SELECT COUNT(DISTINCT user_id) AS users_with_login
+    FROM (
+      SELECT user_id FROM paz_student_sessions WHERE program_id = ? ${testFilter}
+      UNION
+      SELECT s.user_id
+      FROM sessions s
+      JOIN entitlements e ON e.user_id = s.user_id
+      WHERE e.resource_id = ? AND e.status = 'active' ${entTestFilter}
+    )
+  `).get(programId, program?.resource_id || '') as { users_with_login: number };
+
   // Activos en últimas 48 horas
   const recentCutoff = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
   const recentActiveRow = prepare(`
     SELECT COUNT(DISTINCT user_id) AS recent_count
-    FROM paz_student_sessions
-    WHERE program_id = ? AND last_heartbeat_at >= ? ${testFilter}
-  `).get(programId, recentCutoff) as { recent_count: number };
+    FROM (
+      SELECT user_id FROM paz_student_sessions
+      WHERE program_id = ? AND last_heartbeat_at >= ? ${testFilter}
+      UNION
+      SELECT s.user_id
+      FROM sessions s
+      JOIN entitlements e ON e.user_id = s.user_id
+      WHERE e.resource_id = ? AND e.status = 'active' AND s.last_seen_at >= ? ${entTestFilter}
+    )
+  `).get(programId, recentCutoff, program?.resource_id || '', recentCutoff) as { recent_count: number };
 
   // Métricas por clase (1 a 4)
   const classNames = [
@@ -323,12 +354,13 @@ export function getPazGeneralKpis(options: { includeTest?: boolean } = {}): PazG
   });
 
   const totalEnrolled = Number(entitlementsRow?.total_entitled || 0);
-  const loggedInAtLeastOnce = Number(sessionsAgg?.users_with_sessions || 0);
+  const usersWithActivity = Number(sessionsAgg?.users_with_sessions || 0);
+  const loggedInAtLeastOnce = Math.max(usersWithActivity, Number(loginsAgg?.users_with_login || 0));
   const neverLoggedIn = Math.max(0, totalEnrolled - loggedInAtLeastOnce);
   const totalActiveSeconds = Number(sessionsAgg?.total_active_seconds || 0);
   const totalActiveHours = Math.round((totalActiveSeconds / 3600) * 10) / 10;
   const avgMinsPerStudent =
-    loggedInAtLeastOnce > 0 ? Math.round((totalActiveSeconds / loggedInAtLeastOnce / 60)) : 0;
+    usersWithActivity > 0 ? Math.round((totalActiveSeconds / usersWithActivity / 60)) : 0;
 
   return {
     totalRegistrations: Number(totalIntents?.total || 0),
@@ -589,6 +621,21 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
 
   const sessionByUser = new Map(sessionRows.map((s) => [s.user_id, s]));
 
+  const authSessionRows = prepare(`
+    SELECT
+      user_id,
+      MIN(created_at) AS first_auth,
+      MAX(last_seen_at) AS last_auth
+    FROM sessions
+    GROUP BY user_id
+  `).all() as Array<{
+    user_id: string;
+    first_auth: string | null;
+    last_auth: string | null;
+  }>;
+
+  const authByUser = new Map(authSessionRows.map((s) => [s.user_id, s]));
+
   const lessonRows = prepare(`
     SELECT
       user_id,
@@ -618,6 +665,7 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
     const videoSec = Math.max(Number(sess?.total_video_sec || 0), Number(less?.lesson_video_sec || 0));
     const completedClasses = Math.min(4, Math.max(0, Number(less?.completed_classes || 0)));
 
+    const auth = authByUser.get(intent.user_id);
     return {
       id: intent.id,
       userId: intent.user_id,
@@ -638,8 +686,8 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
       totalVideoMinutes: Math.round((videoSec / 60) * 10) / 10,
       completedClasses,
       overallProgressPercent: Math.round((completedClasses / 4) * 100),
-      firstLoginAt: sess?.first_login || null,
-      lastLoginAt: sess?.last_login || less?.last_lesson_active || null,
+      firstLoginAt: sess?.first_login || auth?.first_auth || null,
+      lastLoginAt: sess?.last_login || less?.last_lesson_active || auth?.last_auth || null,
       isTest: Boolean(intent.is_test),
     };
   });
@@ -667,6 +715,7 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
       const videoSec = Math.max(Number(sess?.total_video_sec || 0), Number(less?.lesson_video_sec || 0));
       const completedClasses = Math.min(4, Math.max(0, Number(less?.completed_classes || 0)));
 
+      const auth = authByUser.get(mu.id);
       students.push({
         id: `ent_${mu.id}`,
         userId: mu.id,
@@ -687,8 +736,8 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
         totalVideoMinutes: Math.round((videoSec / 60) * 10) / 10,
         completedClasses,
         overallProgressPercent: Math.round((completedClasses / 4) * 100),
-        firstLoginAt: sess?.first_login || null,
-        lastLoginAt: sess?.last_login || less?.last_lesson_active || null,
+        firstLoginAt: sess?.first_login || auth?.first_auth || null,
+        lastLoginAt: sess?.last_login || less?.last_lesson_active || auth?.last_auth || null,
         isTest: false,
       });
     }
@@ -750,9 +799,10 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
     };
   });
 
-  // Serie diaria de inscripciones
+  // Serie diaria de inscripciones (excluye intentos cancelados)
   const dailyMap = new Map<string, PazDailyEnrollmentPoint>();
   for (const s of students) {
+    if (s.paymentStatus === 'cancelled') continue;
     const dateKey = (s.enrolledAt || '').slice(0, 10);
     if (!dateKey) continue;
     const existing = dailyMap.get(dateKey) || {
@@ -775,8 +825,14 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
   }
   const dailyEnrollments = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
-  // Distribución de progreso académico (solo estudiantes aprobados)
-  const approvedStudents = students.filter((s) => s.paymentStatus === 'approved');
+  // Distribución de progreso académico (solo estudiantes aprobados únicos)
+  const approvedByUser = new Map<string, PazStudentStatisticsRow>();
+  for (const s of students) {
+    if (s.paymentStatus !== 'approved') continue;
+    const key = s.userId || s.email;
+    if (!approvedByUser.has(key)) approvedByUser.set(key, s);
+  }
+  const approvedStudents = Array.from(approvedByUser.values());
   const approvedDenominator = approvedStudents.length || 1;
   const p0 = approvedStudents.filter((s) => s.completedClasses === 0).length;
   const p12 = approvedStudents.filter((s) => s.completedClasses >= 1 && s.completedClasses <= 2).length;

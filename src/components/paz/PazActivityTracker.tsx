@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { apiFetch } from '@/lib/api/client';
 
 export interface PazActivityTrackerProps {
   programSlug?: string;
@@ -76,11 +77,9 @@ export function PazActivityTracker({
       videoSecondsRef.current = 0;
 
       if (activeToSend > 0 || videoToSend > 0) {
-        fetch('/api/paz/activity/heartbeat', {
+        apiFetch('/api/paz/activity/heartbeat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          keepalive: true,
-          body: JSON.stringify({
+          body: {
             programSlug,
             lessonId,
             classNumber,
@@ -89,7 +88,7 @@ export function PazActivityTracker({
             idleSeconds: idleToSend,
             videoSeconds: videoToSend,
             isVideoPlaying: isVideoPlayingRef.current,
-          }),
+          },
         }).catch(() => {
           // Silencioso ante pérdidas temporales de conexión
         });

@@ -1014,8 +1014,8 @@ export function resetPazEnrollments(actor: AuthUser): PazEnrollmentResetSummary 
 
     if (program) {
       prepare('DELETE FROM paz_student_sessions WHERE program_id = ?').run(program.id);
-      prepare('DELETE FROM paz_class_activity WHERE program_id = ?').run(program.id);
-      prepare('DELETE FROM paz_challenge_days WHERE program_id = ?').run(program.id);
+      prepare('DELETE FROM paz_lesson_activity WHERE program_id = ?').run(program.id);
+      prepare('DELETE FROM paz_challenge_progress WHERE program_id = ?').run(program.id);
 
       const enrRows = prepare(
         'SELECT id, user_id FROM enrollments WHERE resource_id = ?'
