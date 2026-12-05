@@ -339,7 +339,25 @@ export function getPazGeneralKpis(options: { includeTest?: boolean } = {}): PazG
       total_plays: number;
     };
 
-    const students = Number(agg?.student_count || 0);
+    const lpAgg = prepare(`
+      SELECT
+        COUNT(DISTINCT lp.user_id) AS lp_students,
+        COUNT(DISTINCT CASE WHEN lp.status = 'completed' THEN lp.user_id END) AS lp_completed
+      FROM lesson_progress lp
+      JOIN course_lessons cl ON cl.id = lp.lesson_id
+      JOIN course_modules cm ON cm.id = cl.module_id
+      WHERE cm.program_id = ? AND cm.position = ?
+        AND EXISTS (
+          SELECT 1 FROM entitlements e
+          WHERE e.user_id = lp.user_id AND e.resource_id = ? AND e.status = 'active' ${entTestFilter}
+        )
+    `).get(programId, num, program?.resource_id || '') as {
+      lp_students: number;
+      lp_completed: number;
+    };
+
+    const students = Math.max(Number(agg?.student_count || 0), Number(lpAgg?.lp_students || 0));
+    const completed = Math.max(Number(agg?.completed_count || 0), Number(lpAgg?.lp_completed || 0));
     const totalSecs = Number(agg?.total_seconds || 0);
     const avgMins = students > 0 ? Math.round(totalSecs / students / 60) : 0;
 
@@ -347,7 +365,7 @@ export function getPazGeneralKpis(options: { includeTest?: boolean } = {}): PazG
       classNumber: num,
       title: classNames[num - 1],
       studentCount: students,
-      completedCount: Number(agg?.completed_count || 0),
+      completedCount: completed,
       averageMinutes: avgMins,
       totalVideoPlays: Number(agg?.total_plays || 0),
     };
@@ -440,12 +458,31 @@ export function getPazStudentDetail(userId: string): PazStudentDetailView | null
       last_active: string | null;
     };
 
+    const lpClass = prepare(`
+      SELECT
+        COUNT(cl.id) AS total_lessons,
+        SUM(CASE WHEN lp.status = 'completed' THEN 1 ELSE 0 END) AS completed_lessons,
+        MAX(lp.updated_at) AS last_lp_at
+      FROM course_modules cm
+      JOIN course_lessons cl ON cl.module_id = cm.id
+      LEFT JOIN lesson_progress lp ON lp.lesson_id = cl.id AND lp.user_id = ?
+      WHERE cm.program_id = ? AND cm.position = ?
+    `).get(userId, program.id, num) as {
+      total_lessons: number;
+      completed_lessons: number;
+      last_lp_at: string | null;
+    };
+
+    const completedViaProgress =
+      Number(lpClass?.total_lessons || 0) > 0 &&
+      Number(lpClass?.completed_lessons || 0) >= Number(lpClass?.total_lessons || 0);
+
     return {
       classNumber: num,
       activeMinutes: Math.round((Number(act?.active_sec || 0) / 60) * 10) / 10,
       videoMinutes: Math.round((Number(act?.video_sec || 0) / 60) * 10) / 10,
-      completed: Boolean(act?.is_completed),
-      lastActiveAt: act?.last_active || null,
+      completed: Boolean(act?.is_completed) || completedViaProgress,
+      lastActiveAt: act?.last_active || lpClass?.last_lp_at || null,
     };
   });
 
@@ -656,6 +693,21 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
 
   const lessonByUser = new Map(lessonRows.map((l) => [l.user_id, l]));
 
+  const lpSummaryRows = prepare(`
+    SELECT
+      lp.user_id,
+      COUNT(DISTINCT CASE WHEN lp.status = 'completed' THEN cm.position END) AS lp_completed_classes
+    FROM lesson_progress lp
+    JOIN course_lessons cl ON cl.id = lp.lesson_id
+    JOIN course_modules cm ON cm.id = cl.module_id
+    WHERE cm.program_id = ?
+    GROUP BY lp.user_id
+  `).all(programId) as Array<{
+    user_id: string;
+    lp_completed_classes: number;
+  }>;
+  const lpByUser = new Map(lpSummaryRows.map((r) => [r.user_id, r.lp_completed_classes]));
+
   const seenUserIds = new Set<string>();
   const students: PazStudentStatisticsRow[] = intents.map((intent) => {
     seenUserIds.add(intent.user_id);
@@ -663,7 +715,10 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
     const less = lessonByUser.get(intent.user_id);
     const activeSec = Math.max(Number(sess?.total_active_sec || 0), Number(less?.lesson_active_sec || 0));
     const videoSec = Math.max(Number(sess?.total_video_sec || 0), Number(less?.lesson_video_sec || 0));
-    const completedClasses = Math.min(4, Math.max(0, Number(less?.completed_classes || 0)));
+    const completedClasses = Math.min(
+      4,
+      Math.max(0, Number(less?.completed_classes || 0), Number(lpByUser.get(intent.user_id) || 0))
+    );
 
     const auth = authByUser.get(intent.user_id);
     return {
@@ -713,7 +768,10 @@ export function getPazStatisticsSnapshot(options: { includeTest?: boolean } = {}
       const less = lessonByUser.get(mu.id);
       const activeSec = Math.max(Number(sess?.total_active_sec || 0), Number(less?.lesson_active_sec || 0));
       const videoSec = Math.max(Number(sess?.total_video_sec || 0), Number(less?.lesson_video_sec || 0));
-      const completedClasses = Math.min(4, Math.max(0, Number(less?.completed_classes || 0)));
+      const completedClasses = Math.min(
+        4,
+        Math.max(0, Number(less?.completed_classes || 0), Number(lpByUser.get(mu.id) || 0))
+      );
 
       const auth = authByUser.get(mu.id);
       students.push({

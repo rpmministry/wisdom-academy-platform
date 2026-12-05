@@ -14,7 +14,10 @@ import type { PazAccessCodeView } from '@/server/domain/pazAccessCodes';
 import type { PazPaymentIntentView } from '@/server/domain/paz';
 import { PazAdminNavigation } from '@/components/paz/PazAdminNavigation';
 import { PazStatisticsPanel } from '@/components/admin/PazStatisticsPanel';
-import { generatePazCompletionCertificatePdf } from '@/lib/paz-en-la-mesa/certificatePdfGenerator';
+import {
+  generatePazCompletionCertificatePdf,
+  previewPazCompletionCertificatePdf,
+} from '@/lib/paz-en-la-mesa/certificatePdfGenerator';
 
 type AdminTab =
   | 'resumen'
@@ -149,16 +152,23 @@ export function PazWorkshopAdminCenter() {
 
   const filteredParticipants = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const seenUsers = new Set<string>();
     return payments.filter((p) => {
+      if (!p.hasActiveAccess) return false;
       if (methodFilter !== 'all' && p.method !== methodFilter) return false;
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        p.buyerName.toLowerCase().includes(q) ||
-        p.buyerEmail.toLowerCase().includes(q) ||
-        p.reference.toLowerCase().includes(q) ||
-        (p.transferReference || '').toLowerCase().includes(q)
-      );
+      const dedupeKey = p.userId || p.buyerEmail.toLowerCase();
+      if (seenUsers.has(dedupeKey)) return false;
+      if (q) {
+        const matches =
+          p.buyerName.toLowerCase().includes(q) ||
+          p.buyerEmail.toLowerCase().includes(q) ||
+          p.reference.toLowerCase().includes(q) ||
+          (p.transferReference || '').toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      seenUsers.add(dedupeKey);
+      return true;
     });
   }, [payments, methodFilter, statusFilter, searchQuery]);
 
@@ -1039,17 +1049,21 @@ export function PazWorkshopAdminCenter() {
               <option value="payphone">PayPhone</option>
               <option value="bank_transfer">Transferencia</option>
             </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-              className="paz-crm-input"
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.45rem 0.75rem',
+                borderRadius: '10px',
+                background: 'rgba(22, 163, 74, 0.12)',
+                color: '#15803d',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+              }}
             >
-              <option value="all">Todos los estados</option>
-              <option value="pending">Pendiente</option>
-              <option value="approved">Confirmado</option>
-              <option value="rejected">Rechazado</option>
-              <option value="cancelled">Cancelado</option>
-            </select>
+              Solo participantes activos ({filteredParticipants.length})
+            </span>
           </div>
 
           {/* Vista de tabla en escritorio */}
@@ -1264,6 +1278,19 @@ export function PazWorkshopAdminCenter() {
                 <button
                   type="button"
                   onClick={() =>
+                    previewPazCompletionCertificatePdf({
+                      studentName: editName.trim() || selectedIntent.buyerName,
+                      studentEmail: selectedIntent.buyerEmail,
+                      referenceCode: selectedIntent.reference,
+                    })
+                  }
+                  className="paz-btn paz-btn--ghost paz-btn--small"
+                >
+                  <WisdomIcon name="file-text" size={14} /> Visualizar Certificado
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
                     generatePazCompletionCertificatePdf({
                       studentName: editName.trim() || selectedIntent.buyerName,
                       studentEmail: selectedIntent.buyerEmail,
@@ -1291,18 +1318,54 @@ export function PazWorkshopAdminCenter() {
               </div>
 
               {selectedStudent && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.65rem' }}>
-                  <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
-                    <small style={{ color: 'var(--paz-muted, #66615b)' }}>Sesiones en aula</small>
-                    <strong style={{ display: 'block', fontSize: '1.15rem' }}>{selectedStudent.totalSessions}</strong>
+                <div style={{ display: 'grid', gap: '0.85rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.65rem' }}>
+                    <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
+                      <small style={{ color: 'var(--paz-muted, #66615b)' }}>Sesiones en aula</small>
+                      <strong style={{ display: 'block', fontSize: '1.15rem' }}>{selectedStudent.totalSessions}</strong>
+                    </div>
+                    <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
+                      <small style={{ color: 'var(--paz-muted, #66615b)' }}>Tiempo en plataforma</small>
+                      <strong style={{ display: 'block', fontSize: '1.15rem', color: '#17603a' }}>{selectedStudent.totalActiveMinutes} min</strong>
+                    </div>
+                    <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
+                      <small style={{ color: 'var(--paz-muted, #66615b)' }}>Video visualizado</small>
+                      <strong style={{ display: 'block', fontSize: '1.15rem', color: '#2563eb' }}>{selectedStudent.totalVideoMinutes} min</strong>
+                    </div>
+                    <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
+                      <small style={{ color: 'var(--paz-muted, #66615b)' }}>Avance global</small>
+                      <strong style={{ display: 'block', fontSize: '1.15rem' }}>{selectedStudent.overallProgressPercent}%</strong>
+                    </div>
                   </div>
-                  <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
-                    <small style={{ color: 'var(--paz-muted, #66615b)' }}>Minutos activos</small>
-                    <strong style={{ display: 'block', fontSize: '1.15rem', color: '#17603a' }}>{selectedStudent.totalActiveMinutes} min</strong>
-                  </div>
-                  <div style={{ padding: '0.75rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '10px' }}>
-                    <small style={{ color: 'var(--paz-muted, #66615b)' }}>Avance global</small>
-                    <strong style={{ display: 'block', fontSize: '1.15rem' }}>{selectedStudent.overallProgressPercent}%</strong>
+
+                  <div style={{ padding: '0.85rem', background: 'var(--paz-card-bg, #ffffff)', borderRadius: '12px', border: '1px solid var(--paz-card-border, #e4dacb)' }}>
+                    <strong style={{ display: 'block', fontSize: '0.82rem', marginBottom: '0.55rem' }}>
+                      Tiempo y avance por clase
+                    </strong>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.55rem' }}>
+                      {selectedStudent.classesProgress.map((cp) => (
+                        <div
+                          key={cp.classNumber}
+                          style={{
+                            padding: '0.6rem 0.75rem',
+                            borderRadius: '8px',
+                            background: cp.completed ? 'rgba(22, 163, 74, 0.08)' : 'var(--paz-card-alt, #faf8f5)',
+                            border: cp.completed ? '1px solid rgba(22, 163, 74, 0.3)' : '1px solid var(--paz-card-border, #e4dacb)',
+                            fontSize: '0.78rem',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '0.2rem' }}>
+                            <span>Clase 0{cp.classNumber}</span>
+                            <span style={{ color: cp.completed ? '#15803d' : 'var(--paz-muted)' }}>
+                              {cp.completed ? 'Completada' : 'Pendiente'}
+                            </span>
+                          </div>
+                          <div style={{ color: 'var(--paz-muted, #66615b)' }}>
+                            Plataforma: <strong>{cp.activeMinutes} min</strong> · Video: <strong>{cp.videoMinutes} min</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

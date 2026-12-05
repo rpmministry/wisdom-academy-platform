@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth/authContext';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { Card } from '@/components/ui/Card';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { Button } from '@/components/ui/Button';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 
@@ -103,8 +104,7 @@ export default function ChangePasswordPage() {
         <form onSubmit={enviar} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 600 }}>
             Contraseña actual
-            <input
-              type="password"
+            <PasswordInput
               value={actual}
               onChange={(event) => setActual(event.target.value)}
               autoComplete="current-password"
@@ -114,8 +114,7 @@ export default function ChangePasswordPage() {
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 600 }}>
             Nueva contraseña
-            <input
-              type="password"
+            <PasswordInput
               value={nueva}
               onChange={(event) => setNueva(event.target.value)}
               autoComplete="new-password"
@@ -129,8 +128,7 @@ export default function ChangePasswordPage() {
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', fontSize: '0.8125rem', fontWeight: 600 }}>
             Confirmar nueva contraseña
-            <input
-              type="password"
+            <PasswordInput
               value={confirmacion}
               onChange={(event) => setConfirmacion(event.target.value)}
               autoComplete="new-password"

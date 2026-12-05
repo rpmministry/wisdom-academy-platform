@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -8,6 +8,7 @@ import { apiFetch, ApiClientError, errorMessage } from '@/lib/api/client';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { Tabs } from '@/components/ui/Tabs';
 import type { TabItem } from '@/components/ui/Tabs';
@@ -1056,7 +1057,7 @@ export function CrmDashboard({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.625rem' }}>
               <Field label="Correo"><input style={inputStyle} value={newUser.email} onChange={(event) => setNewUser({ ...newUser, email: event.target.value })} /></Field>
               <Field label="Nombre completo"><input style={inputStyle} value={newUser.name} onChange={(event) => setNewUser({ ...newUser, name: event.target.value })} /></Field>
-              <Field label="Contraseña inicial (opcional)"><input type="password" style={inputStyle} value={newUser.password} onChange={(event) => setNewUser({ ...newUser, password: event.target.value })} autoComplete="new-password" /></Field>
+              <Field label="Contraseña inicial (opcional)"><PasswordInput style={inputStyle} value={newUser.password} onChange={(event) => setNewUser({ ...newUser, password: event.target.value })} autoComplete="new-password" /></Field>
               {newUser.student && (
                 <>
                   <Field label="Grado"><input style={inputStyle} value={newUser.grade} onChange={(event) => setNewUser({ ...newUser, grade: event.target.value })} placeholder="8.° EGB" /></Field>
@@ -1354,13 +1355,13 @@ export function CrmDashboard({
                 <Card variant="surface" padding="md">
                   <h3 style={{ marginTop: 0, fontSize: '0.9375rem' }}>Restablecer contraseña</h3>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <input
-                      type="password"
+                    <PasswordInput
                       value={passwordReset}
                       onChange={(event) => setPasswordReset(event.target.value)}
                       placeholder="Nueva contraseña (opcional)"
                       autoComplete="new-password"
-                      style={{ ...inputStyle, flex: 1, minWidth: 180 }}
+                      wrapperStyle={{ flex: 1, minWidth: 180 }}
+                      style={inputStyle}
                     />
                     <Button
                       variant="secondary"

@@ -7,6 +7,7 @@ import { apiFetch, errorMessage } from '@/lib/api/client';
 import { PublicHeader } from '@/components/layout/PublicHeader';
 import { Button } from '@/components/ui/Button';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 function ResetInner() {
   const searchParams = useSearchParams();
@@ -72,8 +73,7 @@ function ResetInner() {
               <div className="wa-checkout-auth-fields">
                 <label className="wa-checkout-field">
                   Contraseña nueva
-                  <input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     minLength={12}
                     maxLength={200}
@@ -84,8 +84,7 @@ function ResetInner() {
                 </label>
                 <label className="wa-checkout-field">
                   Confirmar contraseña
-                  <input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     minLength={12}
                     maxLength={200}

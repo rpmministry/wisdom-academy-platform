@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { PAZ_BRAND } from '@/lib/paz-en-la-mesa/content';
 import { buildOfficialWhatsappChatUrl, pazPublicConfig } from '@/lib/paz-en-la-mesa/config';
 
@@ -416,13 +417,12 @@ function PazConfirmacionContent() {
                   alignItems: 'center',
                 }}
               >
-                <input
-                  type="password"
+                <PasswordInput
                   placeholder="Personalizar contraseña (mín. 12 caracteres, ej. Paz2026Hogar)"
                   value={customPass}
                   onChange={(e) => setCustomPass(e.target.value)}
+                  wrapperStyle={{ flex: '1 1 220px' }}
                   style={{
-                    flex: '1 1 220px',
                     padding: '0.5rem 0.75rem',
                     borderRadius: '8px',
                     border: '1px solid #c9d4cc',

@@ -9,6 +9,7 @@ import { PublicHeader } from '@/components/layout/PublicHeader';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 interface RegistrationView {
   registrationId: string;
@@ -786,8 +787,7 @@ function RegistrationInner() {
                     <div className="wa-checkout-auth-fields">
                       <label className="wa-checkout-field">
                         Contraseña
-                        <input
-                          type="password"
+                        <PasswordInput
                           value={form.password}
                           onChange={(event) => update('password', event.target.value)}
                           autoComplete="new-password"
@@ -798,8 +798,7 @@ function RegistrationInner() {
                       </label>
                       <label className="wa-checkout-field">
                         Confirmar contraseña
-                        <input
-                          type="password"
+                        <PasswordInput
                           value={form.passwordConfirm}
                           onChange={(event) => update('passwordConfirm', event.target.value)}
                           autoComplete="new-password"

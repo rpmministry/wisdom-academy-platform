@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 interface StudentSpacePlan {
   id: string;
@@ -311,8 +312,7 @@ export const StudentCredentialsManager: React.FC = () => {
               <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
                 Contraseña Inicial *
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={contrasenia}
                 onChange={(e) => setContrasenia(e.target.value)}
                 placeholder="Mínimo 8 caracteres"

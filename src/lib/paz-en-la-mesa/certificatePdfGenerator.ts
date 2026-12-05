@@ -48,7 +48,10 @@ function buildFolio(name: string, referenceCode?: string | null): string {
  * Genera el Certificado Oficial de Culminación del Taller «Paz en la mesa»
  * en formato A4 horizontal con estándares académicos y editoriales.
  */
-export function generatePazCompletionCertificatePdf(input: PazCertificateInput): void {
+function buildPazCertificateDocument(input: PazCertificateInput): {
+  doc: jsPDF;
+  filename: string;
+} {
   const studentName = (input.studentName || 'Participante Oficial').trim();
   const issuedDate = formatIssuedDateEs(input.issuedAt);
   const folio = buildFolio(studentName, input.referenceCode);
@@ -283,5 +286,21 @@ export function generatePazCompletionCertificatePdf(input: PazCertificateInput):
     .replace(/^-|-$/g, '')
     .toLowerCase();
 
-  doc.save(`certificado-paz-en-la-mesa-${safeFile || 'participante'}.pdf`);
+  return {
+    doc,
+    filename: `certificado-paz-en-la-mesa-${safeFile || 'participante'}.pdf`,
+  };
+}
+
+export function generatePazCompletionCertificatePdf(input: PazCertificateInput): void {
+  const { doc, filename } = buildPazCertificateDocument(input);
+  doc.save(filename);
+}
+
+export function previewPazCompletionCertificatePdf(input: PazCertificateInput): void {
+  const { doc } = buildPazCertificateDocument(input);
+  const blobUrl = doc.output('bloburl');
+  if (typeof window !== 'undefined') {
+    window.open(String(blobUrl), '_blank', 'noopener,noreferrer');
+  }
 }

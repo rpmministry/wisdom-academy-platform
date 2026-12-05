@@ -9,7 +9,10 @@ import { buildYouTubeEmbedUrl, buildYouTubeWatchUrl, extractYouTubeVideoId } fro
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { PazActivityTracker } from './PazActivityTracker';
 import { apiFetch } from '@/lib/api/client';
-import { generatePazCompletionCertificatePdf } from '@/lib/paz-en-la-mesa/certificatePdfGenerator';
+import {
+  generatePazCompletionCertificatePdf,
+  previewPazCompletionCertificatePdf,
+} from '@/lib/paz-en-la-mesa/certificatePdfGenerator';
 
 export interface PazUnifiedClassroomProps {
   slug: string;
@@ -39,6 +42,7 @@ export function PazUnifiedClassroom({
     return set;
   });
   const [savingLessonId, setSavingLessonId] = useState<string | null>(null);
+  const [certificateName, setCertificateName] = useState<string>(studentName || '');
 
   // Mapeo de módulos por número de clase
   const classModuleMap = useMemo(() => {
@@ -105,9 +109,11 @@ export function PazUnifiedClassroom({
 
   const totalClassBlocks = 4;
   const completedInActiveClass = activeLessons.filter((l) => completedLessonIds.has(l.id)).length;
-  const class4Lessons = classModuleMap.get(4)?.lessons || [];
-  const isClass4Completed =
-    class4Lessons.length > 0 && class4Lessons.every((l) => completedLessonIds.has(l.id));
+  const completedClassesCount = [1, 2, 3, 4].filter((num) => {
+    const lessons = classModuleMap.get(num)?.lessons || [];
+    return lessons.length > 0 && lessons.every((l) => completedLessonIds.has(l.id));
+  }).length;
+  const all4ClassesCompleted = completedClassesCount === 4;
 
   return (
     <div
@@ -125,6 +131,7 @@ export function PazUnifiedClassroom({
     >
       <PazActivityTracker
         programSlug={slug}
+        lessonId={activeLessons[0]?.id}
         classNumber={selectedClassNum}
         isVideoPlaying={isPlayingVideo}
       />
@@ -218,19 +225,27 @@ export function PazUnifiedClassroom({
         </div>
       </div>
 
-      {/* BANNER DE CERTIFICADO DE CULMINACIÓN (Se activa al finalizar con éxito la Clase 04) */}
-      {isClass4Completed ? (
+      {/* BANNER DE CERTIFICADO DE CULMINACIÓN (Visible siempre; se activa al completar las 4 clases) */}
+      <div
+        role="region"
+        aria-label="Certificado de culminación del taller"
+        style={{
+          marginBottom: '1.75rem',
+          padding: '1.35rem 1.5rem',
+          borderRadius: '18px',
+          background: all4ClassesCompleted
+            ? 'linear-gradient(135deg, rgba(23, 96, 58, 0.12) 0%, rgba(197, 160, 89, 0.2) 55%, rgba(143, 78, 56, 0.12) 100%)'
+            : 'var(--lms-surface-inner, #faf8f5)',
+          border: all4ClassesCompleted
+            ? '1.5px solid rgba(197, 160, 89, 0.65)'
+            : '1px dashed rgba(197, 160, 89, 0.55)',
+          boxShadow: all4ClassesCompleted ? '0 10px 28px rgba(43, 41, 39, 0.08)' : 'none',
+          display: 'grid',
+          gap: '1rem',
+        }}
+      >
         <div
-          role="region"
-          aria-label="Certificado de culminación del taller"
           style={{
-            marginBottom: '1.75rem',
-            padding: '1.35rem 1.5rem',
-            borderRadius: '18px',
-            background:
-              'linear-gradient(135deg, rgba(23, 96, 58, 0.12) 0%, rgba(197, 160, 89, 0.2) 55%, rgba(143, 78, 56, 0.12) 100%)',
-            border: '1.5px solid rgba(197, 160, 89, 0.65)',
-            boxShadow: '0 10px 28px rgba(43, 41, 39, 0.08)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -244,8 +259,8 @@ export function PazUnifiedClassroom({
                 width: '46px',
                 height: '46px',
                 borderRadius: '14px',
-                background: '#2b2927',
-                color: '#c5a059',
+                background: all4ClassesCompleted ? '#2b2927' : 'rgba(138, 131, 121, 0.16)',
+                color: all4ClassesCompleted ? '#c5a059' : '#8a8379',
                 display: 'grid',
                 placeItems: 'center',
                 flexShrink: 0,
@@ -261,79 +276,158 @@ export function PazUnifiedClassroom({
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.07em',
-                  color: '#17603a',
+                  color: all4ClassesCompleted ? '#17603a' : '#8f6820',
                   marginBottom: '0.2rem',
                 }}
               >
-                Clase 04 Completada · Certificado Activado
+                {all4ClassesCompleted
+                  ? '4 de 4 Clases Completadas · Certificado Activado'
+                  : `Certificado Oficial (${completedClassesCount}/4 clases completadas)`}
               </span>
               <h3
                 style={{
                   margin: 0,
-                  fontSize: '1.15rem',
+                  fontSize: '1.12rem',
                   fontWeight: 800,
                   fontFamily: 'var(--paz-serif, serif)',
                   color: 'var(--lms-ink, #2b2927)',
                 }}
               >
-                ¡Felicidades{studentName ? `, ${studentName}` : ''}! Has culminado el taller «Paz en la mesa»
+                {all4ClassesCompleted
+                  ? `¡Felicidades${certificateName.trim() || studentName ? `, ${certificateName.trim() || studentName}` : ''}! Has culminado el taller «Paz en la mesa»`
+                  : 'Certificado Oficial de Culminación (15 días de estudio)'}
               </h3>
               <p style={{ margin: '0.3rem 0 0', fontSize: '0.84rem', color: 'var(--lms-muted, #4a4641)', lineHeight: 1.5 }}>
-                Acredita tus <strong>15 días de estudio</strong>: 4 clases magistrales (1 por día), 7 días del reto diario de altar familiar y 4 jornadas de transmisiones en vivo exclusivas.
+                {all4ClassesCompleted
+                  ? 'Acredita tus 15 días de estudio: 4 clases magistrales, 7 días del reto diario y 4 jornadas en vivo. Puedes personalizar el nombre antes de visualizar o descargar.'
+                  : 'Marca como completados los bloques de las 4 clases (hasta finalizar la Clase 04) para activar tu certificado oficial.'}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              generatePazCompletionCertificatePdf({
-                studentName: studentName || 'Participante Oficial',
-                studentEmail: studentEmail || null,
-              })
-            }
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.78rem 1.25rem',
-              borderRadius: '12px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #2b2927 0%, #8f4e38 100%)',
-              color: '#ffffff',
-              fontWeight: 800,
-              fontSize: '0.88rem',
-              cursor: 'pointer',
-              boxShadow: '0 8px 20px rgba(43, 41, 39, 0.22)',
-            }}
-          >
-            <WisdomIcon name="download" size={16} /> Descargar Certificado (PDF)
-          </button>
+          {!all4ClassesCompleted && (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                padding: '0.75rem 1.2rem',
+                borderRadius: '12px',
+                border: '1px solid rgba(138, 131, 121, 0.35)',
+                background: 'rgba(138, 131, 121, 0.14)',
+                color: '#7a746c',
+                fontWeight: 700,
+                fontSize: '0.86rem',
+                cursor: 'not-allowed',
+              }}
+            >
+              <WisdomIcon name="shield" size={15} /> Certificado sin activar ({completedClassesCount}/4)
+            </button>
+          )}
         </div>
-      ) : (
-        selectedClassNum === 4 && (
+
+        {all4ClassesCompleted && (
           <div
             style={{
-              marginBottom: '1.5rem',
-              padding: '0.9rem 1.15rem',
-              borderRadius: '14px',
-              background: 'var(--lms-surface-inner, #faf8f5)',
-              border: '1px dashed rgba(197, 160, 89, 0.55)',
               display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              fontSize: '0.84rem',
-              color: 'var(--lms-muted, #5c5847)',
+              flexWrap: 'wrap',
+              alignItems: 'flex-end',
+              gap: '0.85rem',
+              paddingTop: '0.85rem',
+              borderTop: '1px solid rgba(197, 160, 89, 0.35)',
             }}
           >
-            <WisdomIcon name="award" size={18} color="gold" />
-            <span>
-              Al completar los 4 bloques de esta <strong>Clase 04</strong> se activará automáticamente tu{' '}
-              <strong>Certificado Oficial de Culminación (15 días de estudio)</strong>.
-            </span>
+            <div style={{ flex: '1 1 260px' }}>
+              <label
+                htmlFor="paz-certificate-name"
+                style={{
+                  display: 'block',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  color: 'var(--lms-ink, #2b2927)',
+                  marginBottom: '0.3rem',
+                }}
+              >
+                Nombre para el certificado (puedes editarlo si deseas otro nombre)
+              </label>
+              <input
+                id="paz-certificate-name"
+                type="text"
+                value={certificateName}
+                onChange={(e) => setCertificateName(e.target.value)}
+                placeholder={studentName || 'Escribe el nombre completo para tu certificado'}
+                maxLength={140}
+                style={{
+                  width: '100%',
+                  padding: '0.65rem 0.85rem',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(197, 160, 89, 0.65)',
+                  background: '#ffffff',
+                  color: '#2b2927',
+                  fontSize: '0.9rem',
+                  fontWeight: 600,
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+              <button
+                type="button"
+                onClick={() =>
+                  previewPazCompletionCertificatePdf({
+                    studentName: certificateName.trim() || studentName || 'Participante Oficial',
+                    studentEmail: studentEmail || null,
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.72rem 1.05rem',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(43, 41, 39, 0.3)',
+                  background: '#ffffff',
+                  color: '#2b2927',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer',
+                }}
+              >
+                <WisdomIcon name="file-text" size={16} /> Visualizar
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  generatePazCompletionCertificatePdf({
+                    studentName: certificateName.trim() || studentName || 'Participante Oficial',
+                    studentEmail: studentEmail || null,
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.72rem 1.25rem',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #2b2927 0%, #8f4e38 100%)',
+                  color: '#ffffff',
+                  fontWeight: 800,
+                  fontSize: '0.86rem',
+                  cursor: 'pointer',
+                  boxShadow: '0 8px 20px rgba(43, 41, 39, 0.22)',
+                }}
+              >
+                <WisdomIcon name="download" size={16} /> Descargar Certificado (PDF)
+              </button>
+            </div>
           </div>
-        )
-      )}
+        )}
+      </div>
 
       {/* Selector de las 4 Clases Magistrales */}
       <div style={{ marginBottom: '1.75rem' }}>

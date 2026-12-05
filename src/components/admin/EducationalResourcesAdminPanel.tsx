@@ -26,6 +26,7 @@ import type {
   ResultadoAprobacion,
 } from '@/types/educationalResources';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 
 const CLAVE_TOKEN = 'wa_recursos_admin_token';
 
@@ -267,8 +268,7 @@ export const EducationalResourcesAdminPanel: React.FC = () => {
           </div>
           <label>
             Token administrativo
-            <input
-              type="password"
+            <PasswordInput
               value={token}
               onChange={(evento) => setToken(evento.target.value)}
               autoComplete="off"
