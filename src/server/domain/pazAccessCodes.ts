@@ -27,11 +27,89 @@ import type { AuthUser } from '../auth/authorization';
 import { grantEntitlement } from './access';
 import { findUserByIdentifier, uniqueUsernameFromEmail } from './users';
 import { getProgramRowBySlug } from './coursePrograms';
-import { PAZ_PROGRAM_SLUG } from '@/lib/paz-en-la-mesa/content';
+import { PAZ_PRICING, PAZ_PROGRAM_SLUG } from '@/lib/paz-en-la-mesa/content';
 import { enqueuePazSyncEvent } from './pazGoogleSync';
 import { randomToken } from '../security/random';
 
-// Alfabeto Crockford Base32: 32 caracteres legibles sin 0/O ni 1/I/L
+function provisionStudentForPazCode(options: {
+  email: string;
+  fullName?: string;
+  resourceId: string;
+  productId?: string | null;
+  codeId: string;
+  originRefPrefix: string;
+  now: string;
+}) {
+  const email = options.email.trim().toLowerCase();
+  let studentUser = findUserByIdentifier(email);
+  if (!studentUser) {
+    const newUserId = `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const username = uniqueUsernameFromEmail(email);
+    const displayName = (options.fullName || '').trim() || email.split('@')[0];
+
+    prepare(`
+      INSERT INTO users (id, email, username, display_name, status, email_verified, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'active', 1, ?, ?)
+    `).run(newUserId, email, username, displayName, options.now, options.now);
+
+    prepare(`
+      INSERT INTO user_roles (id, user_id, role_code, granted_by, granted_at)
+      VALUES (?, ?, 'student', ?, ?)
+    `).run(`ur_${randomToken(12)}`, newUserId, options.originRefPrefix, options.now);
+
+    studentUser = findUserByIdentifier(email);
+  } else if (options.fullName && options.fullName.trim() && studentUser.display_name === email.split('@')[0]) {
+    prepare('UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?').run(
+      options.fullName.trim(),
+      options.now,
+      studentUser.id
+    );
+    studentUser = findUserByIdentifier(email);
+  }
+
+  if (!studentUser) {
+    throw new ApiError(500, 'USER_PROVISIONING_FAILED', 'No se pudo crear o recuperar la cuenta del estudiante.');
+  }
+
+  grantEntitlement({
+    userId: studentUser.id,
+    resourceId: options.resourceId,
+    origin: 'purchase',
+    originRef: `${options.originRefPrefix}_${options.codeId}`,
+  });
+
+  const existingEnrollment = prepare(
+    'SELECT id FROM enrollments WHERE user_id = ? AND resource_id = ?'
+  ).get(studentUser.id, options.resourceId) as { id: string } | undefined;
+
+  if (existingEnrollment) {
+    prepare(
+      "UPDATE enrollments SET status = 'active', updated_at = ? WHERE id = ?"
+    ).run(options.now, existingEnrollment.id);
+  } else {
+    const productRow =
+      options.productId
+        ? { id: options.productId }
+        : (prepare(
+            'SELECT catalog_product_id AS id FROM course_programs WHERE resource_id = ? LIMIT 1'
+          ).get(options.resourceId) as { id: string | null } | undefined);
+    const productId = productRow?.id || `prod_paz_${options.resourceId}`;
+    prepare(`
+      INSERT INTO enrollments (id, user_id, product_id, resource_id, status, origin, starts_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'active', 'purchase', ?, ?, ?)
+    `).run(
+      `enr_${randomToken(16)}`,
+      studentUser.id,
+      productId,
+      options.resourceId,
+      options.now,
+      options.now,
+      options.now
+    );
+  }
+
+  return studentUser;
+}
 const SAFE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const CODE_SALT = process.env.SESSION_SECRET || 'wisdom-paz-access-code-salt-2026';
 const MAX_ATTEMPTS = 5;
@@ -370,31 +448,7 @@ export function redeemPazAccessCode(input: RedeemPazAccessCodeInput): RedeemPazA
   const now = nowIso();
 
   return withTransaction(() => {
-    // 1. Obtener o aprovisionar la cuenta del estudiante
-    let studentUser = findUserByIdentifier(email);
-    if (!studentUser) {
-      const newUserId = `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-      const username = uniqueUsernameFromEmail(email);
-      const displayName = (input.fullName || '').trim() || email.split('@')[0];
-
-      prepare(`
-        INSERT INTO users (id, email, username, display_name, status, email_verified, created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'active', 1, ?, ?)
-      `).run(newUserId, email, username, displayName, now, now);
-
-      prepare(`
-        INSERT INTO user_roles (id, user_id, role_code, granted_by, granted_at)
-        VALUES (?, ?, 'student', 'paz_code_redemption', ?)
-      `).run(`ur_${randomToken(12)}`, newUserId, now);
-
-      studentUser = findUserByIdentifier(email);
-    }
-
-    if (!studentUser) {
-      throw new ApiError(500, 'USER_PROVISIONING_FAILED', 'No se pudo crear o recuperar la cuenta del estudiante.');
-    }
-
-    // 2. Localizar el programa y recurso
+    // 1. Localizar el programa y recurso
     const programRow = prepare('SELECT * FROM course_programs WHERE id = ?').get(codeRow.program_id) as
       | { id: string; title: string; resource_id: string }
       | undefined;
@@ -403,15 +457,17 @@ export function redeemPazAccessCode(input: RedeemPazAccessCodeInput): RedeemPazA
       throw new ApiError(404, 'PROGRAM_NOT_FOUND', 'El taller asociado al código no existe.');
     }
 
-    // 3. Conceder derecho de acceso permanente al taller
-    grantEntitlement({
-      userId: studentUser.id,
+    // 2. Obtener/aprovisionar cuenta, derecho de acceso y matrícula activa
+    const studentUser = provisionStudentForPazCode({
+      email,
+      fullName: input.fullName,
       resourceId: programRow.resource_id,
-      origin: 'purchase',
-      originRef: `paz_code_${codeRow.id}`,
+      codeId: codeRow.id,
+      originRefPrefix: 'paz_code',
+      now,
     });
 
-    // 4. Actualizar el estado del código a 'redeemed'
+    // 3. Actualizar el estado del código a 'redeemed'
     prepare(`
       UPDATE paz_access_codes
       SET status = 'redeemed',
@@ -680,5 +736,154 @@ export function regeneratePazAccessCode(
     email: existing.email,
     intentId: existing.intent_id,
     isTest: Boolean(existing.is_test),
+  });
+}
+
+/**
+ * Activa directamente al participante asociado a un código generado (transferencia externa
+ * o autorización directa), habilitando su acceso y registrándolo en Participantes activos.
+ */
+export function activatePazAccessCodeByAdmin(
+  admin: AuthUser,
+  codeId: string,
+  options: { fullName?: string } = {}
+): {
+  success: boolean;
+  userId: string;
+  email: string;
+  displayName: string;
+  intentId: string;
+} {
+  const codeRow = prepare('SELECT * FROM paz_access_codes WHERE id = ?').get(codeId) as
+    | {
+        id: string;
+        intent_id: string | null;
+        email: string;
+        user_id: string | null;
+        program_id: string;
+        status: string;
+        is_test: number;
+      }
+    | undefined;
+
+  if (!codeRow) {
+    throw new ApiError(404, 'CODE_NOT_FOUND', 'El código de acceso no existe.');
+  }
+  if (codeRow.status === 'revoked') {
+    throw new ApiError(403, 'CODE_REVOKED', 'No se puede activar un código revocado.');
+  }
+
+  const now = nowIso();
+  const email = codeRow.email.trim().toLowerCase();
+
+  return withTransaction(() => {
+    const programRow = prepare('SELECT * FROM course_programs WHERE id = ?').get(codeRow.program_id) as
+      | { id: string; title: string; resource_id: string }
+      | undefined;
+    if (!programRow) {
+      throw new ApiError(404, 'PROGRAM_NOT_FOUND', 'El taller asociado al código no existe.');
+    }
+
+    const studentUser = provisionStudentForPazCode({
+      email,
+      fullName: options.fullName,
+      resourceId: programRow.resource_id,
+      codeId: codeRow.id,
+      originRefPrefix: 'paz_code_admin',
+      now,
+    });
+
+    let linkedIntentId = codeRow.intent_id;
+    if (linkedIntentId) {
+      prepare(`
+        UPDATE paz_payment_intents
+        SET user_id = ?,
+            status = 'approved',
+            reviewed_by = COALESCE(reviewed_by, ?),
+            reviewed_at = COALESCE(reviewed_at, ?),
+            review_note = COALESCE(review_note, 'Activado desde código por administrador.'),
+            updated_at = ?
+        WHERE id = ?
+      `).run(studentUser.id, admin.id, now, now, linkedIntentId);
+    } else {
+      const existingIntent = prepare(`
+        SELECT id FROM paz_payment_intents
+        WHERE LOWER(buyer_email) = ? AND status IN ('approved', 'pending')
+        ORDER BY created_at DESC LIMIT 1
+      `).get(email) as { id: string } | undefined;
+
+      if (existingIntent) {
+        linkedIntentId = existingIntent.id;
+        prepare(`
+          UPDATE paz_payment_intents
+          SET user_id = ?,
+              status = 'approved',
+              reviewed_by = COALESCE(reviewed_by, ?),
+              reviewed_at = COALESCE(reviewed_at, ?),
+              review_note = COALESCE(review_note, 'Activado desde código por administrador.'),
+              updated_at = ?
+          WHERE id = ?
+        `).run(studentUser.id, admin.id, now, now, linkedIntentId);
+      } else {
+        linkedIntentId = `pazpay_${randomToken(16)}`;
+        const ref = `PAZ-2026-${randomToken(6).toUpperCase().replace(/[^A-Z0-9]/g, 'X').slice(0, 8)}`;
+        const buyerName =
+          (options.fullName || '').trim() ||
+          studentUser.display_name ||
+          email.split('@')[0];
+
+        prepare(`
+          INSERT INTO paz_payment_intents (
+            id, reference, user_id, plan, method, amount_cents, currency, status,
+            buyer_name, buyer_email, review_note, reviewed_by, reviewed_at, is_test,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, 'presale', 'bank_transfer', ?, ?, 'approved', ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          linkedIntentId,
+          ref,
+          studentUser.id,
+          PAZ_PRICING.presaleCents,
+          PAZ_PRICING.currency,
+          buyerName,
+          email,
+          'Activado directamente por administrador desde código de acceso.',
+          admin.id,
+          now,
+          codeRow.is_test ? 1 : 0,
+          now,
+          now
+        );
+      }
+    }
+
+    prepare(`
+      UPDATE paz_access_codes
+      SET status = 'redeemed',
+          user_id = ?,
+          intent_id = ?,
+          redeemed_at = COALESCE(redeemed_at, ?),
+          updated_at = ?
+      WHERE id = ?
+    `).run(studentUser.id, linkedIntentId, now, now, codeRow.id);
+
+    writeAudit({
+      actor: admin,
+      action: 'paz.code.activated_by_admin',
+      entityType: 'paz_access_code',
+      entityId: codeRow.id,
+      after: {
+        email,
+        userId: studentUser.id,
+        intentId: linkedIntentId,
+      },
+    });
+
+    return {
+      success: true,
+      userId: studentUser.id,
+      email: studentUser.email,
+      displayName: studentUser.display_name || email.split('@')[0],
+      intentId: linkedIntentId,
+    };
   });
 }

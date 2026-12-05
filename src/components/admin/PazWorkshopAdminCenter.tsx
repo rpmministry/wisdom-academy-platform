@@ -150,27 +150,49 @@ export function PazWorkshopAdminCenter() {
     [payments]
   );
 
-  const filteredParticipants = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  const activeParticipants = useMemo(() => {
     const seenUsers = new Set<string>();
     return payments.filter((p) => {
       if (!p.hasActiveAccess) return false;
-      if (methodFilter !== 'all' && p.method !== methodFilter) return false;
-      if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       const dedupeKey = p.userId || p.buyerEmail.toLowerCase();
       if (seenUsers.has(dedupeKey)) return false;
-      if (q) {
-        const matches =
-          p.buyerName.toLowerCase().includes(q) ||
-          p.buyerEmail.toLowerCase().includes(q) ||
-          p.reference.toLowerCase().includes(q) ||
-          (p.transferReference || '').toLowerCase().includes(q);
-        if (!matches) return false;
-      }
       seenUsers.add(dedupeKey);
       return true;
     });
-  }, [payments, methodFilter, statusFilter, searchQuery]);
+  }, [payments]);
+
+  const activeEmailSet = useMemo(
+    () => new Set(activeParticipants.map((p) => p.buyerEmail.toLowerCase())),
+    [activeParticipants]
+  );
+
+  const pendingCodeEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return codes.filter((c) => {
+      if (c.status !== 'generated' && c.status !== 'sent') return false;
+      if (activeEmailSet.has(c.email.toLowerCase())) return false;
+      if (!q) return true;
+      return (
+        c.email.toLowerCase().includes(q) ||
+        c.codePreview.toLowerCase().includes(q)
+      );
+    });
+  }, [codes, activeEmailSet, searchQuery]);
+
+  const filteredParticipants = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeParticipants.filter((p) => {
+      if (methodFilter !== 'all' && p.method !== methodFilter) return false;
+      if (statusFilter !== 'all' && p.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        p.buyerName.toLowerCase().includes(q) ||
+        p.buyerEmail.toLowerCase().includes(q) ||
+        p.reference.toLowerCase().includes(q) ||
+        (p.transferReference || '').toLowerCase().includes(q)
+      );
+    });
+  }, [activeParticipants, methodFilter, statusFilter, searchQuery]);
 
   const verificationTransfers = useMemo(() => {
     return payments.filter((p) => {
@@ -310,6 +332,23 @@ export function PazWorkshopAdminCenter() {
         body: { reason },
       });
       setMessage('Código de acceso revocado correctamente.');
+      await loadData();
+    } catch (err: unknown) {
+      setErrorBanner(errorMessage(err));
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const activateCodeParticipant = async (codeId: string, email: string) => {
+    setActionBusy(`act_${codeId}`);
+    setErrorBanner(null);
+    try {
+      await apiFetch(`/api/paz/codes/${codeId}/activate`, {
+        method: 'POST',
+        body: {},
+      });
+      setMessage(`Participante ${email} activado y agregado a Participantes activos.`);
       await loadData();
     } catch (err: unknown) {
       setErrorBanner(errorMessage(err));
@@ -538,7 +577,7 @@ export function PazWorkshopAdminCenter() {
             label: `Verificación (${pendingTransfersCount})`,
             icon: 'receipt',
           },
-          { id: 'estudiantes', label: `Participantes (${payments.length})`, icon: 'users' },
+          { id: 'estudiantes', label: `Participantes (${activeParticipants.length})`, icon: 'users' },
           { id: 'codigos', label: `Códigos (${codes.length})`, icon: 'shield' },
           { id: 'admins', label: 'Admins (4)', icon: 'user' },
           { id: 'auditoria', label: 'Auditoría', icon: 'clock' },
@@ -1195,6 +1234,84 @@ export function PazWorkshopAdminCenter() {
             })}
           </div>
 
+          {/* CONFIRMADOS CON CÓDIGO GENERADO (PENDIENTES DE CANJE / ACTIVACIÓN) */}
+          {pendingCodeEntries.length > 0 && (
+            <div
+              style={{
+                marginTop: '1.5rem',
+                padding: '1.25rem',
+                borderRadius: '16px',
+                background: 'var(--paz-card-bg, #ffffff)',
+                border: '1px solid rgba(217, 119, 6, 0.35)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--paz-ink, #2b2927)' }}>
+                    Confirmados con código pendiente de canje ({pendingCodeEntries.length})
+                  </h3>
+                  <small style={{ color: 'var(--paz-muted, #66615b)' }}>
+                    Tienen código generado pero aún no ingresan a la plataforma. No cuentan como activos hasta canjear el código o activarlos manualmente.
+                  </small>
+                </div>
+                <span
+                  style={{
+                    padding: '0.25rem 0.65rem',
+                    borderRadius: '999px',
+                    background: '#fff3e0',
+                    color: '#b45309',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  Pendiente
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gap: '0.6rem' }}>
+                {pendingCodeEntries.map((c) => {
+                  const linkedIntent = c.intentId
+                    ? payments.find((p) => p.id === c.intentId)
+                    : payments.find((p) => p.buyerEmail.toLowerCase() === c.email.toLowerCase());
+                  return (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.75rem',
+                        padding: '0.75rem 0.9rem',
+                        borderRadius: '10px',
+                        background: 'var(--paz-card-alt, #faf8f5)',
+                        border: '1px solid var(--paz-card-border, #e4dacb)',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: '0.9rem' }}>
+                          {linkedIntent?.buyerName || c.email}
+                        </strong>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--paz-muted, #66615b)' }}>
+                          {c.email} · Código: <code>{c.codePreview}</code> · Estado: <strong>Pendiente</strong>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => activateCodeParticipant(c.id, c.email)}
+                        disabled={actionBusy === `act_${c.id}`}
+                        className="paz-btn paz-btn--olive paz-btn--small"
+                      >
+                        <WisdomIcon name="check" size={14} />{' '}
+                        {actionBusy === `act_${c.id}` ? 'Activando…' : 'Activar participante'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* FICHA INDIVIDUAL DEL PARTICIPANTE */}
           {selectedIntent && (
             <div
@@ -1448,7 +1565,18 @@ export function PazWorkshopAdminCenter() {
                     <td style={{ padding: '0.8rem 0.9rem' }}>
                       {c.redeemedAt ? `Canjeado el ${new Date(c.redeemedAt).toLocaleDateString()}` : c.revokeReason || 'Sin usar'}
                     </td>
-                    <td style={{ padding: '0.8rem 0.9rem', textAlign: 'right', display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                    <td style={{ padding: '0.8rem 0.9rem', textAlign: 'right', display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                      {c.status !== 'redeemed' && c.status !== 'revoked' && (
+                        <button
+                          type="button"
+                          onClick={() => activateCodeParticipant(c.id, c.email)}
+                          className="paz-btn paz-btn--olive paz-btn--small"
+                          disabled={actionBusy === `act_${c.id}`}
+                        >
+                          <WisdomIcon name="check" size={13} />{' '}
+                          {actionBusy === `act_${c.id}` ? 'Activando…' : 'Activar participante'}
+                        </button>
+                      )}
                       {c.status !== 'redeemed' && (
                         <button
                           type="button"
