@@ -20,14 +20,17 @@ export default async function PazInscripcionPage({
   searchParams: Promise<{ plan?: string; method?: string }>;
 }) {
   const params = await searchParams;
-  const plan =
-    params.plan === 'official' || params.plan === 'scholarship'
-      ? params.plan
-      : 'presale';
-  const method = params.method === 'bank_transfer' ? 'bank_transfer' : 'payphone';
-
   const bank = pazBankDetails();
   const phase = pazPhaseAt();
+  const presaleActive = phase === 'presale' || phase === 'anticipation';
+  const presaleRequested = params.plan === 'presale' && !presaleActive;
+  const plan =
+    params.plan === 'scholarship'
+      ? 'scholarship'
+      : params.plan === 'presale' && presaleActive
+        ? 'presale'
+        : 'official';
+  const method = params.method === 'bank_transfer' ? 'bank_transfer' : 'payphone';
 
   return (
     <main
@@ -127,6 +130,7 @@ export default async function PazInscripcionPage({
           initialMethod={method}
           phase={phase}
           bank={bank}
+          presaleLinkBlocked={presaleRequested}
           id="inscripcion-directa"
         />
 

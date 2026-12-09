@@ -16,6 +16,7 @@ import {
   pazPublicConfig,
 } from '@/lib/paz-en-la-mesa/config';
 import { PayPhoneBox, preloadPayPhoneAssets } from '@/components/paz/PayPhoneBox';
+import { PazPresaleEndedNotice } from '@/components/paz/PazPresaleEndedNotice';
 
 export interface PazBankInfo {
   beneficiary: string;
@@ -36,6 +37,7 @@ export interface PazUnifiedEnrollmentProps {
   bank?: PazBankInfo;
   userEmail?: string;
   userName?: string;
+  presaleLinkBlocked?: boolean;
   id?: string;
   className?: string;
 }
@@ -74,17 +76,21 @@ const DEFAULT_BANK: PazBankInfo = {
 };
 
 export function PazUnifiedEnrollment({
-  initialPlan = 'presale',
+  initialPlan = 'official',
   initialMethod = 'bank_transfer',
-  phase = 'presale',
+  phase = 'official',
   bank = DEFAULT_BANK,
   userEmail = '',
   userName = '',
+  presaleLinkBlocked = false,
   id = 'inscripcion-proceso',
   className = '',
 }: PazUnifiedEnrollmentProps) {
   const formUid = useId();
-  const [plan, setPlan] = useState<'presale' | 'official' | 'scholarship'>(initialPlan);
+  const presaleActive = phase === 'presale' || phase === 'anticipation';
+  const resolvedInitialPlan: 'presale' | 'official' | 'scholarship' =
+    initialPlan === 'presale' && !presaleActive ? 'official' : initialPlan;
+  const [plan, setPlan] = useState<'presale' | 'official' | 'scholarship'>(resolvedInitialPlan);
   const [method, setMethod] = useState<'bank_transfer' | 'payphone'>(initialMethod);
   const [fullName, setFullName] = useState(userName);
   const [email, setEmail] = useState(userEmail);
@@ -489,6 +495,13 @@ export function PazUnifiedEnrollment({
       </div>
 
       <form onSubmit={handleSubmit} style={{ padding: 'clamp(1.5rem, 3.5vw, 2.25rem)' }}>
+        {!presaleActive && (
+          <PazPresaleEndedNotice
+            compact
+            showCta={false}
+            presaleLinkBlocked={presaleLinkBlocked}
+          />
+        )}
         {/* PASO 1: MODALIDAD DE PARTICIPACIÓN */}
         <div style={{ marginBottom: '1.75rem' }}>
           <label
@@ -511,43 +524,45 @@ export function PazUnifiedEnrollment({
               gap: '0.75rem',
             }}
           >
-            {/* Preventa */}
-            <label
-              style={{
-                display: 'block',
-                position: 'relative',
-                padding: '1rem',
-                borderRadius: '16px',
-                border: plan === 'presale' ? '2px solid #b36a50' : '1px solid #e4dacb',
-                background: plan === 'presale' ? '#fbf6f3' : '#faf8f5',
-                cursor: 'pointer',
-                transition: 'all 160ms ease',
-              }}
-            >
-              <input
-                type="radio"
-                name={`plan-${formUid}`}
-                value="presale"
-                checked={plan === 'presale'}
-                onChange={() => setPlan('presale')}
-                style={{ position: 'absolute', top: '1rem', right: '1rem' }}
-              />
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#8f4e38', textTransform: 'uppercase' }}>
-                Del 3 al 8 de dic
-              </span>
-              <strong style={{ display: 'block', fontSize: '1.05rem', color: '#2b2927', margin: '0.2rem 0' }}>
-                {PAZ_PRICING.presaleLabel}
-              </strong>
-              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#8f4e38', fontFamily: 'var(--paz-serif)' }}>
-                {formatPazUsd(PAZ_PRICING.presaleCents)}
-                <small style={{ fontSize: '0.75rem', fontWeight: 500, color: '#66615b', marginLeft: '0.25rem' }}>
-                  / hogar
+            {/* Preventa (solo visible mientras esté activa) */}
+            {presaleActive && (
+              <label
+                style={{
+                  display: 'block',
+                  position: 'relative',
+                  padding: '1rem',
+                  borderRadius: '16px',
+                  border: plan === 'presale' ? '2px solid #b36a50' : '1px solid #e4dacb',
+                  background: plan === 'presale' ? '#fbf6f3' : '#faf8f5',
+                  cursor: 'pointer',
+                  transition: 'all 160ms ease',
+                }}
+              >
+                <input
+                  type="radio"
+                  name={`plan-${formUid}`}
+                  value="presale"
+                  checked={plan === 'presale'}
+                  onChange={() => setPlan('presale')}
+                  style={{ position: 'absolute', top: '1rem', right: '1rem' }}
+                />
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#8f4e38', textTransform: 'uppercase' }}>
+                  Del 3 al 8 de dic
+                </span>
+                <strong style={{ display: 'block', fontSize: '1.05rem', color: '#2b2927', margin: '0.2rem 0' }}>
+                  {PAZ_PRICING.presaleLabel}
+                </strong>
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#8f4e38', fontFamily: 'var(--paz-serif)' }}>
+                  {formatPazUsd(PAZ_PRICING.presaleCents)}
+                  <small style={{ fontSize: '0.75rem', fontWeight: 500, color: '#66615b', marginLeft: '0.25rem' }}>
+                    / hogar
+                  </small>
+                </div>
+                <small style={{ display: 'block', fontSize: '0.76rem', color: '#66615b', marginTop: '0.35rem' }}>
+                  Acceso completo familiar para todo el hogar.
                 </small>
-              </div>
-              <small style={{ display: 'block', fontSize: '0.76rem', color: '#66615b', marginTop: '0.35rem' }}>
-                Acceso completo familiar para todo el hogar.
-              </small>
-            </label>
+              </label>
+            )}
 
             {/* Precio oficial */}
             <label

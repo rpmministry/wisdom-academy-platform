@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { WisdomIcon } from '@/components/ui/WisdomIcon';
 import { PazCountdown } from './PazCountdown';
 import { PazPastorsPortrait } from './PazPastorsPortrait';
+import { PazPresaleEndedNotice } from './PazPresaleEndedNotice';
 import { PAZ_BRAND, PAZ_PRICING } from '@/lib/paz-en-la-mesa/content';
 import {
   formatPazUsd,
@@ -55,12 +56,21 @@ export function PazHomeHero() {
 
           <div className="paz-price-strip">
             <strong>{formatPazUsd(currentPrice)}</strong>
-            <span>por hogar · {phase === 'official' ? PAZ_PRICING.officialLabel : PAZ_PRICING.presaleLabel}</span>
+            <span>
+              por hogar ·{' '}
+              {phase === 'official' || phase === 'closed'
+                ? PAZ_PRICING.officialLabel
+                : PAZ_PRICING.presaleLabel}
+            </span>
             {showOldPrice && (
               <span className="paz-price-old">{formatPazUsd(PAZ_PRICING.officialCents)}</span>
             )}
             <span className="paz-price-badge">Cupo familiar</span>
           </div>
+
+          {(phase === 'official' || phase === 'closed') && (
+            <PazPresaleEndedNotice compact ctaHref="/paz-en-la-mesa/inscripcion?plan=official" />
+          )}
 
           <PazCountdown targetIso={milestone.targetIso} label={milestone.label} />
 

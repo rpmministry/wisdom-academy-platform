@@ -110,11 +110,11 @@ export function pazPhaseAt(now: Date = new Date()): PazPhase {
     process.env.NEXT_PUBLIC_PAZ_FORCE_PHASE ||
     ''
   ).trim() as PazPhase;
+  const allowPresaleOverride = process.env.NODE_ENV === 'test';
   if (
-    forced === 'anticipation' ||
-    forced === 'presale' ||
     forced === 'official' ||
-    forced === 'closed'
+    forced === 'closed' ||
+    (allowPresaleOverride && (forced === 'anticipation' || forced === 'presale'))
   ) {
     return forced;
   }
@@ -132,7 +132,7 @@ export function pazPhaseLabel(phase: PazPhase): string {
     case 'presale':
       return 'Preventa activa · Clases ya liberadas';
     case 'official':
-      return 'Precio oficial activo';
+      return 'Precio regular activo';
     default:
       return 'Inscripciones cerradas';
   }

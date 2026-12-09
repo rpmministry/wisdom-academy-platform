@@ -16,6 +16,7 @@ import {
 } from '../../src/server/domain/coursePrograms';
 import { grantEntitlement } from '../../src/server/domain/access';
 import {
+  assertPazPlanAllowed,
   autoApprovePazPayment,
   createPazLead,
   createPazPaymentIntent,
@@ -29,7 +30,12 @@ import {
   PAZ_CLASSES,
   PAZ_OFFICIAL_WHATSAPP_PHONE,
 } from '../../src/lib/paz-en-la-mesa/content';
-import { pazPublicConfig } from '../../src/lib/paz-en-la-mesa/config';
+import {
+  isPazPresale,
+  pazPhaseAt,
+  pazPriceCentsAt,
+  pazPublicConfig,
+} from '../../src/lib/paz-en-la-mesa/config';
 
 const RELEASE_AT = '2099-12-08T17:00:00.000Z';
 
@@ -265,6 +271,28 @@ test('recursos multimedia del taller (tráiler, clases 1 a 4 y cuaderno pdf) con
 
   const pdfDiskPath = path.join(process.cwd(), 'public', 'docs', 'cuaderno-de-trabajo-paz-en-la-mesa.pdf');
   assert.equal(existsSync(pdfDiskPath), true, 'El archivo PDF del cuaderno debe existir en public/docs');
+});
+
+test('después del 8 de diciembre la preventa queda cerrada y solo aplica precio regular USD 37', () => {
+  const prevForce = process.env.PAZ_FORCE_PHASE;
+  const prevPublicForce = process.env.NEXT_PUBLIC_PAZ_FORCE_PHASE;
+  delete process.env.PAZ_FORCE_PHASE;
+  delete process.env.NEXT_PUBLIC_PAZ_FORCE_PHASE;
+  try {
+    const afterPresale = new Date('2026-12-09T07:00:00-05:00');
+    assert.equal(pazPhaseAt(afterPresale), 'official');
+    assert.equal(isPazPresale(afterPresale), false);
+    assert.equal(pazPriceCentsAt(afterPresale), 3700);
+    assert.throws(
+      () => assertPazPlanAllowed('presale', afterPresale),
+      /La preventa terminó/
+    );
+    assert.doesNotThrow(() => assertPazPlanAllowed('official', afterPresale));
+    assert.doesNotThrow(() => assertPazPlanAllowed('scholarship', afterPresale));
+  } finally {
+    if (prevForce !== undefined) process.env.PAZ_FORCE_PHASE = prevForce;
+    if (prevPublicForce !== undefined) process.env.NEXT_PUBLIC_PAZ_FORCE_PHASE = prevPublicForce;
+  }
 });
 
 

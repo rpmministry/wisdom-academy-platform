@@ -39,8 +39,13 @@ export function PazHeroCheckout({
   onSwitchToTransfer,
 }: PazHeroCheckoutProps) {
   const uid = useId();
+  const presaleActive = phase === 'presale' || phase === 'anticipation';
   const defaultPlan: 'presale' | 'official' | 'scholarship' =
-    initialPlan || (phase === 'official' || phase === 'closed' ? 'official' : 'presale');
+    initialPlan && (initialPlan !== 'presale' || presaleActive)
+      ? initialPlan
+      : presaleActive
+        ? 'presale'
+        : 'official';
 
   const [plan, setPlan] = useState<'presale' | 'official' | 'scholarship'>(defaultPlan);
   const [fullName, setFullName] = useState('');
@@ -230,7 +235,7 @@ export function PazHeroCheckout({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gridTemplateColumns: presaleActive ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))',
               gap: '0.4rem',
               marginBottom: '0.9rem',
             }}
@@ -238,8 +243,10 @@ export function PazHeroCheckout({
             aria-label="Modalidad de inscripción"
           >
             {[
-              { id: 'presale' as const, label: 'Preventa', price: PAZ_PRICING.presaleCents },
-              { id: 'official' as const, label: 'Oficial', price: PAZ_PRICING.officialCents },
+              ...(presaleActive
+                ? [{ id: 'presale' as const, label: 'Preventa', price: PAZ_PRICING.presaleCents }]
+                : []),
+              { id: 'official' as const, label: PAZ_PRICING.officialLabel, price: PAZ_PRICING.officialCents },
               { id: 'scholarship' as const, label: 'Beca Hogar', price: PAZ_PRICING.scholarshipCents },
             ].map((opt) => {
               const active = plan === opt.id;

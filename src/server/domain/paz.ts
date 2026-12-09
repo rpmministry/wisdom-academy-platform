@@ -253,10 +253,8 @@ export function assertPazPlanAllowed(plan: PazPlan, now: Date = new Date()): voi
     process.env.NEXT_PUBLIC_PAZ_FORCE_PHASE ||
     ''
   ).trim();
-  if (forced === 'presale' || forced === 'official') {
-    return;
-  }
-  if (process.env.NODE_ENV === 'development') {
+  const isTest = process.env.NODE_ENV === 'test';
+  if (forced === 'official' || (isTest && forced === 'presale')) {
     return;
   }
   const phase = pazPhaseAt(now);
@@ -267,7 +265,7 @@ export function assertPazPlanAllowed(plan: PazPlan, now: Date = new Date()): voi
     throw new ApiError(
       409,
       'PAZ_PRESALE_ENDED',
-      'La preventa terminó. El precio oficial es de USD 37 por hogar.'
+      'La preventa terminó el 8 de diciembre a la medianoche. El precio regular vigente es de USD 37 por hogar.'
     );
   }
 }

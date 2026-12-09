@@ -13,6 +13,7 @@ import { PazClassesShowcase } from '@/components/paz/PazClassesShowcase';
 import { PazAdminNavigation } from '@/components/paz/PazAdminNavigation';
 import { PazHeroCheckout } from '@/components/paz/PazHeroCheckout';
 import { PazBankTransferSection } from '@/components/paz/PazBankTransferSection';
+import { PazPresaleEndedNotice } from '@/components/paz/PazPresaleEndedNotice';
 import {
   PAZ_BRAND,
   PAZ_CHALLENGE_DAYS,
@@ -46,6 +47,7 @@ interface PazEnLaMesaLandingProps {
 export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingProps) {
   const now = new Date();
   const phase = pazPhaseAt(now);
+  const presaleActive = phase === 'presale' || phase === 'anticipation';
   const milestone = pazNextMilestone(now);
   const currentPrice =
     phase === 'official' || phase === 'closed'
@@ -55,17 +57,21 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
   const payphoneUrl = pazPayphoneUrl() || pazPublicConfig.payphoneUrl;
   const whatsappUrl = pazPublicConfig.whatsappUrl || buildOfficialWhatsappChatUrl();
 
-  const [selectedPlan, setSelectedPlan] = useState<'presale' | 'official' | 'scholarship'>('presale');
+  const [selectedPlan, setSelectedPlan] = useState<'presale' | 'official' | 'scholarship'>(
+    presaleActive ? 'presale' : 'official'
+  );
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
       const planParam = urlParams.get('plan');
-      if (planParam === 'official' || planParam === 'scholarship' || planParam === 'presale') {
+      if (planParam === 'official' || planParam === 'scholarship') {
         setSelectedPlan(planParam);
+      } else if (planParam === 'presale') {
+        setSelectedPlan(presaleActive ? 'presale' : 'official');
       }
     }
-  }, []);
+  }, [presaleActive]);
 
   const phaseLabel =
     phase === 'anticipation'
@@ -73,7 +79,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
       : phase === 'presale'
         ? 'Preventa Madrugador activa'
         : phase === 'official'
-          ? 'Precio oficial activo'
+          ? 'Precio regular activo'
           : 'Inscripciones cerradas';
 
   const courseJsonLd = {
@@ -88,14 +94,18 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
       sameAs: 'https://wisdomacademy.alsiztech.com/',
     },
     offers: [
-      {
-        '@type': 'Offer',
-        name: PAZ_PRICING.presaleLabel,
-        price: (PAZ_PRICING.presaleCents / 100).toFixed(2),
-        priceCurrency: PAZ_PRICING.currency,
-        availability: 'https://schema.org/PreOrder',
-        validFrom: PAZ_DATES.presaleStart,
-      },
+      ...(presaleActive
+        ? [
+            {
+              '@type': 'Offer',
+              name: PAZ_PRICING.presaleLabel,
+              price: (PAZ_PRICING.presaleCents / 100).toFixed(2),
+              priceCurrency: PAZ_PRICING.currency,
+              availability: 'https://schema.org/PreOrder',
+              validFrom: PAZ_DATES.presaleStart,
+            },
+          ]
+        : []),
       {
         '@type': 'Offer',
         name: PAZ_PRICING.officialLabel,
@@ -169,7 +179,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               </a>
               <button
                 type="button"
-                onClick={() => scrollToEnrollment('presale')}
+                onClick={() => scrollToEnrollment(presaleActive ? 'presale' : 'official')}
                 className="paz-btn paz-btn--primary"
               >
                 <WisdomIcon name="credit-card" size={16} /> Inscripción
@@ -194,6 +204,15 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
             </div>
 
             <PazCountdown targetIso={milestone.targetIso} label={milestone.label} />
+
+            {!presaleActive && (
+              <div style={{ marginTop: '1rem' }}>
+                <PazPresaleEndedNotice
+                  compact
+                  onEnrollClick={() => scrollToEnrollment('official')}
+                />
+              </div>
+            )}
 
             <div className="paz-hero-badges">
               <span className="paz-chip">
@@ -366,7 +385,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
             <div className="paz-actions">
               <button
                 type="button"
-                onClick={() => scrollToEnrollment('presale')}
+                onClick={() => scrollToEnrollment(presaleActive ? 'presale' : 'official')}
                 className="paz-btn paz-btn--gold"
               >
                 <WisdomIcon name="calendar" size={16} /> Inscripción al taller
@@ -403,44 +422,60 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               Un precio por hogar, <em>sin sorpresas</em>
             </h2>
             <p className="paz-lead">
-              El acceso es familiar: una sola inscripción reúne a todos los miembros de la casa.
-              Elige preventa, precio oficial o la opción solidaria Beca un Hogar.
+              {presaleActive
+                ? 'El acceso es familiar: una sola inscripción reúne a todos los miembros de la casa. Elige preventa, precio oficial o la opción solidaria Beca un Hogar.'
+                : 'El acceso es familiar: una sola inscripción reúne a todos los miembros de la casa. Inscríbete con el precio regular vigente o apoya con la opción solidaria Beca un Hogar.'}
             </p>
           </div>
+          {!presaleActive && (
+            <PazPresaleEndedNotice
+              showCta={false}
+            />
+          )}
           <div className="paz-pricing">
-            <article className="paz-price-card paz-price-card--featured">
-              <span className="paz-price-flag">{PAZ_PRICING.presaleWindow}</span>
-              <h3>{PAZ_PRICING.presaleLabel}</h3>
-              <div className="paz-price-amount">
-                <strong>{formatPazUsd(PAZ_PRICING.presaleCents)}</strong>
-                <span>{PAZ_PRICING.unit}</span>
-              </div>
-              <p>
-                Confirmación inmediata, acceso directo al aula virtual y entrada a la comunidad. Las
-                clases y el cuaderno ya están liberados para que empieces hoy.
-              </p>
-              <ul>
-                {PAZ_PRICING.includes.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() => scrollToEnrollment('presale')}
-                className="paz-btn paz-btn--primary"
-                style={{ width: '100%', justifyContent: 'center' }}
-              >
-                Inscripción en preventa
-              </button>
-            </article>
+            {presaleActive && (
+              <article className="paz-price-card paz-price-card--featured">
+                <span className="paz-price-flag">{PAZ_PRICING.presaleWindow}</span>
+                <h3>{PAZ_PRICING.presaleLabel}</h3>
+                <div className="paz-price-amount">
+                  <strong>{formatPazUsd(PAZ_PRICING.presaleCents)}</strong>
+                  <span>{PAZ_PRICING.unit}</span>
+                </div>
+                <p>
+                  Confirmación inmediata, acceso directo al aula virtual y entrada a la comunidad. Las
+                  clases y el cuaderno ya están liberados para que empieces hoy.
+                </p>
+                <ul>
+                  {PAZ_PRICING.includes.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => scrollToEnrollment('presale')}
+                  className="paz-btn paz-btn--primary"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  Inscripción en preventa
+                </button>
+              </article>
+            )}
 
-            <article className="paz-price-card">
+            <article className={presaleActive ? 'paz-price-card' : 'paz-price-card paz-price-card--featured'}>
               <span className="paz-price-flag">Del 9 al 20 de diciembre</span>
               <h3>{PAZ_PRICING.officialLabel}</h3>
               <div className="paz-price-amount">
                 <strong>{formatPazUsd(PAZ_PRICING.officialCents)}</strong>
                 <span>{PAZ_PRICING.unit}</span>
               </div>
+              {!presaleActive && (
+                <p style={{ margin: '0.2rem 0 0.5rem', fontSize: '0.82rem', color: '#8f4e38', fontWeight: 700 }}>
+                  <span style={{ textDecoration: 'line-through', color: '#8a8379', marginRight: '0.4rem' }}>
+                    {formatPazUsd(PAZ_PRICING.presaleCents)} preventa
+                  </span>
+                  Etapa regular vigente · Acceso inmediato
+                </p>
+              )}
               <p>
                 Acceso completo al taller, cuaderno PDF, sesión en vivo y reto de 7 días.
                 Inscripciones hasta el 20 de diciembre a las 23:59.
@@ -453,10 +488,10 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               <button
                 type="button"
                 onClick={() => scrollToEnrollment('official')}
-                className="paz-btn paz-btn--olive"
+                className={presaleActive ? 'paz-btn paz-btn--olive' : 'paz-btn paz-btn--primary'}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                Inscribirme al precio oficial
+                Inscribirme al precio regular
               </button>
             </article>
 
@@ -544,7 +579,7 @@ export function PazEnLaMesaLanding({ showAdminNav = false }: PazEnLaMesaLandingP
               <WisdomIcon name="users" size={16} /> Chatear al WhatsApp (+593 99 875 5759)
             </a>
             <div className="paz-alert paz-alert--info" style={{ marginTop: '1rem' }}>
-              <strong>Fechas clave:</strong> Preventa activa del 3 al 8 de diciembre en USD 27 (clases ya liberadas), precio normal de USD 37 del 9 al 20 de diciembre y sesión en vivo para alumnos el 22 de diciembre.
+              <strong>Fechas clave:</strong> La preventa cerró el 8 de diciembre (¡gracias a todos los hogares inscritos!). Precio regular vigente de USD 37 por hogar del 9 al 20 de diciembre (clases ya liberadas) y sesión en vivo para alumnos el 22 de diciembre.
             </div>
           </div>
           <PazLeadForm id="paz-lead-form" source="landing" title="Quiero recibir el temario" />

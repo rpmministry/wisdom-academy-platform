@@ -21,7 +21,7 @@ export const PAZ_BRAND = {
   institution: 'Wisdom Academy',
   foundation: 'Fundación Casa Main',
   agency: 'AlsizTech',
-  eyebrow: 'PREVENTA ACTIVA DEL 3 AL 8 DE DICIEMBRE · CLASES YA LIBERADAS',
+  eyebrow: 'PREVENTA FINALIZADA · PRECIO REGULAR ACTIVO · CLASES LIBERADAS',
   kicker: 'La Mesa Real · Cierre de año 2026',
   description:
     'Una experiencia de cuatro clases magistrales, un cuaderno de trabajo de 24 páginas, una sesión exclusiva en vivo y un reto de 7 días para cerrar el año con la mesa limpia, los bolsillos ordenados y el altar familiar encendido.',
@@ -73,7 +73,7 @@ export const PAZ_PRICING = {
   scholarshipCents: 2700,
   unit: 'por hogar',
   presaleLabel: 'Preventa Madrugador',
-  officialLabel: 'Precio Oficial',
+  officialLabel: 'Precio Regular',
   scholarshipLabel: 'Beca un Hogar',
   presaleWindow: 'Del 3 al 8 de diciembre',
   officialWindow: 'Del 9 al 20 de diciembre',
@@ -144,7 +144,7 @@ export const PAZ_LIVE_EVENTS = [
     dateLabel: 'Jueves 3 de diciembre · 20:00',
     title: 'Gran En Vivo de lanzamiento y apertura de preventa',
     description: 'Presentación oficial del taller y apertura de la preventa de USD 27.',
-    cta: 'Inscríbete hoy por enlace o transferencia',
+    cta: 'Etapa finalizada · Gracias a quienes se inscribieron',
     status: 'lanzamiento',
   },
   {
@@ -152,8 +152,8 @@ export const PAZ_LIVE_EVENTS = [
     date: '2026-12-08T20:00:00-05:00',
     dateLabel: 'Martes 8 de diciembre · 20:00',
     title: 'Estreno oficial en Wisdom Academy',
-    description: 'Clases liberadas y En Vivo de estreno. Cierre de preventa a las 23:59.',
-    cta: 'Entra antes de que el precio suba a USD 37',
+    description: 'Clases liberadas y En Vivo de estreno. La preventa cerró el 8 de diciembre a la medianoche.',
+    cta: 'Etapa finalizada · Precio regular vigente USD 37',
     status: 'estreno',
   },
   {
@@ -775,12 +775,12 @@ export const PAZ_FAQ = [
   {
     question: '¿Cuándo puedo entrar a las clases?',
     answer:
-      'Las cuatro clases y el Cuaderno de Trabajo ya están liberados en la plataforma para todos los inscritos. Quien se inscribe en preventa (del 3 al 8 de diciembre por USD 27) recibe acceso inmediato al aula virtual y a la comunidad; después el precio normal será de USD 37.',
+      'Las cuatro clases y el Cuaderno de Trabajo ya están liberados en la plataforma para todos los inscritos. La etapa de preventa finalizó el 8 de diciembre; al inscribirte hoy con el precio regular de USD 37 por hogar recibes acceso inmediato al aula virtual y a la comunidad.',
   },
   {
     question: '¿El precio es por persona o por hogar?',
     answer:
-      'El precio es por hogar: USD 27 en preventa (3 al 8 de diciembre) y USD 37 en precio oficial (9 al 20 de diciembre). Un solo acceso reúne a la familia alrededor de la misma mesa.',
+      'El precio es por hogar: USD 37 en precio regular vigente (del 9 al 20 de diciembre, tras el cierre de la preventa el 8 de diciembre). Un solo acceso reúne a la familia alrededor de la misma mesa.',
   },
   {
     question: '¿Cómo puedo pagar?',

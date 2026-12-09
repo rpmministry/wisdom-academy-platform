@@ -18,6 +18,7 @@ import {
 import { SchoolPortalModal } from '@/components/catalog/SchoolPortalModal';
 import { PazLaunchBanner } from '@/components/paz/PazLaunchBanner';
 import { PazHomeHero } from '@/components/paz/PazHomeHero';
+import { isPazPresale } from '@/lib/paz-en-la-mesa/config';
 import { useCart } from '@/lib/cart/cartContext';
 import {
   HOMESCHOOL_OFFER_DESCRIPTION,
@@ -695,20 +696,30 @@ export function CatalogExperience({ home = false }: { home?: boolean }) {
                             <small>Lectura en línea y PDF</small>
                           </>
                         ) : esTallerPaz ? (
-                          <>
-                            Desde{' '}
-                            {formatoPrecio(
-                              Number(producto.metadata.presalePriceCents || 2700),
-                              producto.currency
-                            )}
-                            <small>
-                              Preventa por hogar Â· Oficial{' '}
+                          isPazPresale() ? (
+                            <>
+                              Desde{' '}
+                              {formatoPrecio(
+                                Number(producto.metadata.presalePriceCents || 2700),
+                                producto.currency
+                              )}
+                              <small>
+                                Preventa por hogar · Oficial{' '}
+                                {formatoPrecio(
+                                  Number(producto.metadata.officialPriceCents || 3700),
+                                  producto.currency
+                                )}
+                              </small>
+                            </>
+                          ) : (
+                            <>
                               {formatoPrecio(
                                 Number(producto.metadata.officialPriceCents || 3700),
                                 producto.currency
                               )}
-                            </small>
-                          </>
+                              <small>Precio regular por hogar · Preventa finalizada</small>
+                            </>
+                          )
                         ) : precioPendiente ? (
                           <>
                             Precio por definir

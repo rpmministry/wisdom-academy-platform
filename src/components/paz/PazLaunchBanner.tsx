@@ -34,8 +34,8 @@ export function pazBannerCopy(now: Date = new Date()): {
   }
   if (phase === 'official') {
     return {
-      headline: 'PRECIO OFICIAL USD 37 POR HOGAR · CLASES LIBERADAS',
-      detail: 'Inscripciones abiertas hasta el domingo 20 de diciembre · 23:59',
+      headline: 'PREVENTA FINALIZADA · PRECIO REGULAR USD 37 POR HOGAR',
+      detail: 'Gracias a los inscritos en preventa · Inscripciones abiertas hasta el 20 de diciembre',
       cta: 'Inscripción',
     };
   }
@@ -47,6 +47,12 @@ export function pazBannerCopy(now: Date = new Date()): {
 }
 
 export function PazLaunchBanner({ now = new Date() }: { now?: Date }) {
+  const phase = pazPhaseAt(now);
+  // Banner de preventa desactivado tras el cierre del 8 de diciembre para evitar ingresos por enlaces de preventa.
+  if (phase !== 'presale') {
+    return null;
+  }
+
   const copy = pazBannerCopy(now);
   const milestone = pazNextMilestone(now);
   const whatsapp = pazPublicConfig.whatsappUrl;
