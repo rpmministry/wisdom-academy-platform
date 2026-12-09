@@ -36,6 +36,7 @@ import {
   pazPriceCentsAt,
   pazPublicConfig,
 } from '../../src/lib/paz-en-la-mesa/config';
+import { buildPazCertificateDocument } from '../../src/lib/paz-en-la-mesa/certificatePdfGenerator';
 
 const RELEASE_AT = '2099-12-08T17:00:00.000Z';
 
@@ -293,6 +294,19 @@ test('después del 8 de diciembre la preventa queda cerrada y solo aplica precio
     if (prevForce !== undefined) process.env.PAZ_FORCE_PHASE = prevForce;
     if (prevPublicForce !== undefined) process.env.NEXT_PUBLIC_PAZ_FORCE_PHASE = prevPublicForce;
   }
+});
+
+test('el certificado del taller genera un PDF válido con las firmas de Samuel y Gabby Palacio', () => {
+  const { doc, filename } = buildPazCertificateDocument({
+    studentName: 'Familia Pérez Gómez',
+    studentEmail: 'familia@example.com',
+    referenceCode: 'PAZ-2026-001',
+    issuedAt: '2026-12-09T12:00:00-05:00',
+  });
+  assert.equal(filename, 'certificado-paz-en-la-mesa-familia-perez-gomez.pdf');
+  const pdfBytes = Buffer.from(doc.output('arraybuffer'));
+  assert.ok(pdfBytes.length > 50_000, 'El PDF debe incluir ambas firmas PNG incrustadas');
+  assert.equal(pdfBytes.subarray(0, 5).toString('ascii'), '%PDF-');
 });
 
 

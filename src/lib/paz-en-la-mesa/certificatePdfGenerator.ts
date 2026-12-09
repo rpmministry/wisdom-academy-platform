@@ -1,4 +1,5 @@
 import jsPDF from 'jspdf';
+import { PAZ_CERTIFICATE_SIGNATURES } from './certificateSignatures';
 
 export interface PazCertificateInput {
   studentName: string;
@@ -48,7 +49,7 @@ function buildFolio(name: string, referenceCode?: string | null): string {
  * Genera el Certificado Oficial de Culminación del Taller «Paz en la mesa»
  * en formato A4 horizontal con estándares académicos y editoriales.
  */
-function buildPazCertificateDocument(input: PazCertificateInput): {
+export function buildPazCertificateDocument(input: PazCertificateInput): {
   doc: jsPDF;
   filename: string;
 } {
@@ -223,49 +224,73 @@ function buildPazCertificateDocument(input: PazCertificateInput): {
   doc.text('DURACIÓN TOTAL ACREDITADA: 15 DÍAS DE ESTUDIO CONTINUO', cx, 154, { align: 'center' });
 
   // Sección de firmas y sello oficial
-  const sigY = 176;
+  const sigY = 178.5;
   const leftSigX = 64;
   const rightSigX = W - 64;
 
-  // Firma 1: Samuel Palacio
+  // Firma 1: Samuel Palacio (imagen digitalizada centrada sobre su línea)
+  const samuelSigW = 54;
+  const samuelSigH = samuelSigW / PAZ_CERTIFICATE_SIGNATURES.samuel.aspectRatio;
+  doc.addImage(
+    PAZ_CERTIFICATE_SIGNATURES.samuel.dataUri,
+    'PNG',
+    leftSigX - samuelSigW / 2,
+    sigY - 1.8 - samuelSigH,
+    samuelSigW,
+    samuelSigH,
+    'sig-samuel',
+    'FAST'
+  );
   doc.setDrawColor(...PALETTE.espresso);
   doc.setLineWidth(0.45);
-  doc.line(leftSigX - 34, sigY, leftSigX + 34, sigY);
+  doc.line(leftSigX - 36, sigY, leftSigX + 36, sigY);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...PALETTE.espresso);
-  doc.text('Samuel Palacio', leftSigX, sigY + 5.5, { align: 'center' });
+  doc.text('Samuel Palacio', leftSigX, sigY + 4.8, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
   doc.setTextColor(...PALETTE.slate);
-  doc.text('Director y Expositor · Wisdom Academy', leftSigX, sigY + 10, { align: 'center' });
+  doc.text('Director y Expositor · Wisdom Academy', leftSigX, sigY + 9, { align: 'center' });
 
   // Sello central dorado
   doc.setFillColor(...PALETTE.espresso);
-  doc.circle(cx, sigY - 2, 12.5, 'F');
+  doc.circle(cx, sigY - 3.5, 12, 'F');
   doc.setDrawColor(...PALETTE.gold);
   doc.setLineWidth(0.8);
-  doc.circle(cx, sigY - 2, 10.5, 'S');
+  doc.circle(cx, sigY - 3.5, 10, 'S');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(6.4);
   doc.setTextColor(...PALETTE.gold);
-  doc.text('WISDOM', cx, sigY - 4.2, { align: 'center' });
-  doc.text('ACADEMY', cx, sigY - 0.8, { align: 'center' });
+  doc.text('WISDOM', cx, sigY - 5.7, { align: 'center' });
+  doc.text('ACADEMY', cx, sigY - 2.3, { align: 'center' });
   doc.setFontSize(5.5);
-  doc.text('15 DÍAS', cx, sigY + 3, { align: 'center' });
+  doc.text('15 DÍAS', cx, sigY + 1.5, { align: 'center' });
 
-  // Firma 2: Gabby Palacio
+  // Firma 2: Gabby Palacio (imagen digitalizada centrada sobre su línea)
+  const gabbySigH = 16.5;
+  const gabbySigW = gabbySigH * PAZ_CERTIFICATE_SIGNATURES.gabby.aspectRatio;
+  doc.addImage(
+    PAZ_CERTIFICATE_SIGNATURES.gabby.dataUri,
+    'PNG',
+    rightSigX - gabbySigW / 2,
+    sigY - 1.2 - gabbySigH,
+    gabbySigW,
+    gabbySigH,
+    'sig-gabby',
+    'FAST'
+  );
   doc.setDrawColor(...PALETTE.espresso);
   doc.setLineWidth(0.45);
-  doc.line(rightSigX - 34, sigY, rightSigX + 34, sigY);
+  doc.line(rightSigX - 36, sigY, rightSigX + 36, sigY);
   doc.setFont('times', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...PALETTE.espresso);
-  doc.text('Gabby Palacio', rightSigX, sigY + 5.5, { align: 'center' });
+  doc.text('Gabby Palacio', rightSigX, sigY + 4.8, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
   doc.setTextColor(...PALETTE.slate);
-  doc.text('Directora y Expositora · Wisdom Academy', rightSigX, sigY + 10, { align: 'center' });
+  doc.text('Directora y Expositora · Wisdom Academy', rightSigX, sigY + 9, { align: 'center' });
 
   // Pie de verificación oficial
   doc.setFont('helvetica', 'normal');
